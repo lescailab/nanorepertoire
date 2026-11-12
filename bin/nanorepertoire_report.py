@@ -1325,8 +1325,8 @@ html = f"""<!DOCTYPE html>
     <div class="methods-card">
       <h3>Pre-processing &amp; Translation</h3>
       <p>Paired-end FASTQ reads were adapter-trimmed with <strong>Cutadapt</strong> and merged with <strong>FLASH</strong>
-      with its default settings (minimum overlap 10 bp, maximum expected overlap 65 bp, maximum mismatch density 0.25) and
-      one thread, so that the reads keep their input order.
+      with a maximum expected overlap of 180 bp (<code>-M 180</code>, suited to 2&times;300 reads over a VHH amplicon) and
+      otherwise its default settings (minimum overlap 10 bp, maximum mismatch density 0.25) and one thread, so that the reads keep their input order.
       The VHH region of each merged read was translated from a start motif (MAQ, QVQ, EVQ, VQL or LQL) to the TVSS end
       motif that follows the framework-4 tryptophan (WG.G), or to the end of the first framework 4 when its TVSS differs
       by one residue, on either strand; reads without exact motifs were searched
