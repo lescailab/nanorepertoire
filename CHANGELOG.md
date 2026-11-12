@@ -5,6 +5,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### `Added`
+
+- Added a "Sequencing depth and rarefaction" section to the interactive report, and `report/cdr3_rarefaction.tsv`: for each sample, the exact rarefaction curve of the distinct CDR3s, its extrapolation to twice the sequenced depth, the sample coverage and the distinct CDR3s at the depth of the shallowest sample, computed by `bin/rarefaction.py` from the cluster sizes and the CDR3 of each cluster representative.
+
 ### `Changed`
 
 - FLASH now runs with `-M 180` (maximum expected overlap 180 bp instead of the default 65 bp), so that 2×300 read pairs over a VHH amplicon, which overlap by more than 65 bp, are merged.

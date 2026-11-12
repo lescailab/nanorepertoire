@@ -136,10 +136,13 @@ The annotation coverage of the model is `with_cdr3 / sent_to_model`; the share o
   - `cdr3_boundary_qc.tsv`: per-sample summary of the CDR3 annotation QC.
   - `cdr3_boundary_offsets.tsv`: full distribution of the CDR3 boundary offsets.
   - `sequence_accounting.tsv`: number of sequences of each sample at every step of the pipeline, and of those lost between steps.
+  - `cdr3_rarefaction.tsv`: rarefaction and extrapolation of the distinct CDR3s of each sample.
 
 </details>
 
 `sequence_accounting.tsv` has one line per sample and step, with the columns `Sample`, `Step`, `Description`, `Unit` and `Count`. The steps, in order, are the read pairs sequenced and after Cutadapt, the reads merged by FLASH, the translated VHH sequences (with those rescued by tolerant anchors), the sequences in clusters, the clusters, the representatives annotated by nanoCDR-X, those with a CDR3 and the distinct CDR3s; between two steps come the sequences lost and why (for example `not_merged`, `no_motif`, `stop_codon`, `excluded_length`, `no_cdr3`). The counts are read from the Cutadapt reports, the translation logs (`*_AA_translated.fasta.log`), the cluster sizes and `*_cdr3_summary.tsv`. From `clusters` on the unit is the cluster representative, not the read. A count that cannot be read is `NA`.
+
+`cdr3_rarefaction.tsv` has one line per sample, with the columns `Sample`, `Sequences_with_CDR3`, `Distinct_CDR3`, `CDR3_seen_once`, `CDR3_seen_twice`, `Sample_coverage_pct`, `New_CDR3_per_1000_more_sequences`, `Expected_distinct_CDR3_at_twice_the_depth`, `Gain_at_twice_the_depth_pct`, `Common_depth`, `Distinct_CDR3_at_common_depth` and `Sequences_without_CDR3`. Every clustered sequence takes the CDR3 of its cluster representative, so the counts are of sequences, not of representatives; `Common_depth` is the number of sequences with a CDR3 of the shallowest sample. The file has only its header when no sequence could be given a CDR3. The quantities are defined in the [README](../README.md#2-cdr3-diversity).
 
 Every figure of the report is described in the [README](../README.md#what-the-interactive-report-shows).
 

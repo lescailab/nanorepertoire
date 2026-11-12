@@ -21,6 +21,7 @@ process NANOREPERTOIRE_REPORT {
     path "cdr3_boundary_qc.tsv", emit: boundary_qc
     path "cdr3_boundary_offsets.tsv", emit: boundary_offsets
     path "sequence_accounting.tsv", emit: accounting
+    path "cdr3_rarefaction.tsv", emit: rarefaction
     path "versions.yml", emit: versions
 
     when:

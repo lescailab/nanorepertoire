@@ -39,6 +39,7 @@ nextflow_process {
             def qc = path(process.out.boundary_qc[0]).readLines()
             def offsets = path(process.out.boundary_offsets[0]).readLines()
             def accounting = path(process.out.accounting[0]).readLines()
+            def rarefaction = path(process.out.rarefaction[0]).readLines()
 
             assertAll(
                 { assert process.success },
@@ -94,6 +95,14 @@ nextflow_process {
                 // The cluster tables of this test are not those of the two samples, so the
                 // representatives counted by nanoCDR-X do not match the clusters: the report must say so.
                 { assert report.contains("Counts that do not chain") },
+
+                // Rarefaction: the section is always present. In this test no representative of
+                // clusterbig.csv is found in fastaSeq.csv, so no sequence can be given a CDR3: the
+                // report says so and cdr3_rarefaction.tsv has only its header.
+                { assert report.contains("Sequencing depth and rarefaction") },
+                { assert report.contains("The rarefaction could not be computed") },
+                { assert rarefaction[0].startsWith("Sample\tSequences_with_CDR3\tDistinct_CDR3\t") },
+                { assert rarefaction.size() == 1 },
 
                 { assert path(process.out.versions[0]).exists() }
             )

@@ -9,6 +9,8 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from repertoire_metrics import abundance_metrics
 from cdr3_boundary_qc import summarise as summarise_boundaries, write_summary_tsv, write_distribution_tsv
+from rarefaction import (cdr3_abundances, summarise as summarise_depth, curve as rarefaction_curve,
+                         write_tsv as write_rarefaction_tsv)
 from sequence_accounting import (CUTADAPT_SUFFIX, TRANSLATION_SUFFIX, ROWS as ACCOUNTING_ROWS, account,
                                  parse_cdr3_summary, parse_cutadapt_log, parse_translation_log, percentage,
                                  sample_name, write_tsv as write_accounting_tsv)
@@ -235,6 +237,18 @@ for r in clustercounts:
     row.update(abundance_metrics(counts_by_sample.get(s, [])))
     row["Total_Clusters"] = total or row["Clusters"]
     div_metrics.append(row)
+
+# Sequencing depth: rarefaction and extrapolation of the CDR3s of each sample. Every
+# clustered sequence takes the CDR3 of its cluster representative, so the abundance of a
+# CDR3 is the number of sequences in the clusters that carry it (see bin/rarefaction.py).
+rf_abundance, rf_without = cdr3_abundances(clusterbig, fastaseq)
+rf_samples = [s for s in samples if sum(rf_abundance.get(s, {}).values()) > 0]
+rf_common_depth = min((sum(rf_abundance[s].values()) for s in rf_samples), default=None)
+rf_summary = {}
+for s in rf_samples:
+    rf_summary[s] = summarise_depth(list(rf_abundance[s].values()), rf_common_depth)
+    rf_summary[s]["without_cdr3"] = rf_without.get(s, 0)
+
 
 def fmt_metric(value, digits=3, suffix=""):
     """Render a metric, or NA when it is not defined for this sample."""
@@ -632,10 +646,48 @@ def top10_panel(desc, title):
 </figure>
 """
 
+# ── Fig 12: Rarefaction and extrapolation of the CDR3s ────────────────────
+fig12_traces = []
+rf_ymax = 0
+for s in rf_samples:
+    observed, extrapolated = rarefaction_curve(list(rf_abundance[s].values()))
+    rf_ymax = max(rf_ymax, extrapolated[-1][1])
+    fig12_traces.append({
+        "x": [d for d, _ in observed], "y": [round(v, 1) for _, v in observed],
+        "name": s, "legendgroup": s, "type": "scatter", "mode": "lines",
+        "meta": sample_role(s, "line"),
+        "hovertemplate": f"<b>{s}</b><br>%{{x:,}} sequences: %{{y:,.0f}} distinct CDR3s<extra></extra>"
+    })
+    fig12_traces.append({
+        "x": [d for d, _ in extrapolated], "y": [round(v, 1) for _, v in extrapolated],
+        "name": s, "legendgroup": s, "showlegend": False, "type": "scatter", "mode": "lines",
+        "meta": sample_role(s, "dash"),
+        "hovertemplate": f"<b>{s}</b> (extrapolated)<br>%{{x:,}} sequences: %{{y:,.0f}} distinct CDR3s<extra></extra>"
+    })
+    fig12_traces.append({
+        "x": [observed[-1][0]], "y": [round(observed[-1][1], 1)],
+        "name": s, "legendgroup": s, "showlegend": False, "type": "scatter", "mode": "markers",
+        "meta": sample_role(s, "dot"),
+        "hovertemplate": f"<b>{s}</b>: sequenced depth<br>%{{x:,}} sequences, %{{y:,}} distinct CDR3s<extra></extra>"
+    })
+if rf_common_depth:
+    fig12_traces.append({
+        "x": [rf_common_depth, rf_common_depth], "y": [0, rf_ymax],
+        "name": "Common depth", "showlegend": False, "type": "scatter", "mode": "lines",
+        "meta": {"role": "guide"},
+        "hovertemplate": f"Common depth: {rf_common_depth:,} sequences<extra></extra>"
+    })
+fig12_layout = {
+    "xaxis": {"title": {"text": "Sequences drawn"}, "tickformat": ",d", "rangemode": "tozero"},
+    "yaxis": {"title": {"text": "Distinct CDR3s"}, "tickformat": ",d", "rangemode": "tozero"},
+    "hovermode": "closest",
+    "legend": {"title": {"text": "Sample"}},
+}
+
 # Beyond eight samples every sample has the same colour, so a legend would not tell
 # them apart: the samples are then named in the tooltips and in the tables.
 if N_SAMPLES > 8:
-    for lay in (fig4_layout, fig7_layout, fig9_layout, fig11_layout):
+    for lay in (fig4_layout, fig7_layout, fig9_layout, fig11_layout, fig12_layout):
         lay["showlegend"] = False
     fig5_traces[0]["textposition"] = "none"
 
@@ -645,7 +697,7 @@ if N_SAMPLES > 8:
 # Height of each plot in pixels; the heatmap grows with the number of samples.
 FIG_HEIGHT = {"fig1": 400, "fig2": 400, "fig3": 400, "fig4": 380, "fig5": 400,
               "fig6": max(240, 110 + 38 * N_SAMPLES), "fig7": 380, "fig8": 420,
-              "fig9": 420, "fig11": 380}
+              "fig9": 420, "fig11": 380, "fig12": 460}
 
 
 def make_fig(fig_id, traces, layout, desc="", title=""):
@@ -703,6 +755,41 @@ metrics_table = f"""
   <tbody>{table_rows}</tbody>
 </table>
 </div>"""
+
+# Sequencing depth table, one row per sample.
+def fmt_count(value):
+    return f"{round(value):,}" if value is not None else '<span class="na">NA</span>'
+
+
+rf_rows = ""
+for s in rf_samples:
+    r = rf_summary[s]
+    gain = (f' <span class="acc-pct">(+{r["gain_at_double_pct"]:.0f}%)</span>'
+            if r["gain_at_double_pct"] is not None else "")
+    rf_rows += (
+        f"<tr><td><strong>{s}</strong></td>"
+        f"<td>{r['sequences']:,}</td>"
+        f"<td>{r['distinct']:,}</td>"
+        f"<td>{r['coverage_pct']:.1f}%</td>"
+        f"<td>{r['new_per_1000']:.1f}</td>"
+        f"<td>{fmt_count(r['expected_at_double'])}{gain}</td>"
+        f"<td>{fmt_count(r['distinct_at_common_depth'])}</td></tr>"
+    )
+rf_table = f"""
+<div class="table-wrap">
+<table class="metrics-table">
+  <thead><tr>
+    <th>Sample</th><th>Sequences with a CDR3</th><th>Distinct CDR3s</th>
+    <th title="Estimated probability that one more sequence carries a CDR3 already seen">Sample coverage</th>
+    <th title="Distinct CDR3s expected among 1000 more sequences than the sequenced depth">New CDR3s per 1000 more sequences</th>
+    <th title="Extrapolated number of distinct CDR3s at twice the sequenced depth, and the gain over the observed number">Expected distinct CDR3s at twice the depth</th>
+    <th title="Expected number of distinct CDR3s among {rf_common_depth or 0:,} sequences, the depth of the shallowest sample">Distinct CDR3s at {rf_common_depth or 0:,} sequences</th>
+  </tr></thead>
+  <tbody>{rf_rows}</tbody>
+</table>
+</div>""" if rf_samples else (
+    '<p class="section-intro">The rarefaction could not be computed: no clustered sequence could be '
+    'given the CDR3 of its cluster representative.</p>')
 
 # Sequence accounting table: one column per sample, steps in bold, the losses
 # between two steps indented below them.
@@ -971,6 +1058,9 @@ window.NR = (function () {
           if (m.n <= 8) { t.line = {color: c, width: 2}; t.fillcolor = rgba(c, 0.10); }
           else { t.line = {color: rgba(c, 0.6), width: 1.5}; t.fillcolor = rgba(c, 0.03); }
         }
+        if (m.mark === 'line') t.line = {color: m.n <= 8 ? c : rgba(c, 0.6), width: m.n <= 8 ? 2 : 1.5};
+        if (m.mark === 'dash') t.line = {color: m.n <= 8 ? c : rgba(c, 0.6), width: m.n <= 8 ? 2 : 1.5, dash: 'dot'};
+        if (m.mark === 'dot') t.marker = {color: c, size: m.n <= 8 ? 8 : 6, line: {color: p.surface, width: 1.5}};
         if (m.mark === 'violin') { t.line = {color: c, width: 1.5}; t.fillcolor = rgba(c, 0.28); t.marker = {color: c, size: 3}; }
       } else if (m.role === 'samplebars') {
         t.marker = {color: m.idx.map(function (i) { return slot(p, i, m.n); }), line: {color: p.surface, width: 1}};
@@ -983,6 +1073,8 @@ window.NR = (function () {
         cb.outlinewidth = 0; cb.tickfont = {color: p.muted, size: 11};
         cb.title = Object.assign({}, cb.title, {font: {color: p.ink2, size: 12}});
         t.colorbar = cb;
+      } else if (m.role === 'guide') {
+        t.line = {color: p.muted, width: 1, dash: 'dash'};
       } else if (m.role === 'single') {
         t.marker = Object.assign({}, t.marker, {color: rgba(p.series[0], 0.7), line: {color: p.surface, width: 2}});
         t.textfont = {color: p.ink, size: 12};
@@ -1229,6 +1321,33 @@ html = f"""<!DOCTYPE html>
     "Area chart of CDR3 length frequency per sample, counting each distinct CDR3 of a sample once, whatever the size of its cluster.",
     "CDR3 Length Frequency Profile")}
 
+  <div id="depth" class="section-header" style="margin-top:34px">
+    <h2 style="font-size:1.15em">Sequencing depth and rarefaction</h2>
+  </div>
+  <div class="section-intro">
+    Has each sample been sequenced deeply enough to see its CDR3s, and can samples sequenced at different depths be
+    compared? Each clustered sequence takes the CDR3 of its cluster representative, as everywhere in this report, so
+    the abundance of a CDR3 is the number of sequences in the clusters that carry it. The rarefaction curve gives, for
+    any number of sequences drawn at random from a sample, the expected number of distinct CDR3s, computed exactly from
+    these abundances (Hurlbert 1971); its dotted part extrapolates the curve to twice the sequenced depth (Chao et al.
+    2014), beyond which the extrapolation is not reliable. A curve still rising at the sequenced depth means that more
+    sequencing would find more CDR3s. The sample coverage is the estimated probability that one more sequence carries a
+    CDR3 already seen (Chao &amp; Jost 2012): a coverage close to 100% on a curve that still rises means that the
+    abundant CDR3s have been seen and those still missing are rare. CDR3s seen only once include sequencing errors as
+    well as rare clones, which this report cannot tell apart, so the extrapolation can overstate the CDR3s still to be
+    found. Every curve uses all the sequences of the sample, singletons included. The same numbers are written to
+    <code>cdr3_rarefaction.tsv</code> next to this report.
+    <br><cite>Hurlbert 1971. Ecology. doi:10.2307/1934145 · Chao &amp; Jost 2012. Ecology. doi:10.1890/11-1952.1 ·
+    Chao et al. 2014. Ecol. Monogr. doi:10.1890/13-0133.1</cite>
+  </div>
+  {rf_table}
+  {make_fig("fig12", fig12_traces, fig12_layout,
+    "Expected number of distinct CDR3s (y) against the number of sequences drawn from the sample (x), one curve per "
+    "sample. Solid line: rarefaction up to the sequenced depth, marked by a dot; dotted line: extrapolation to twice "
+    "that depth. The vertical line marks the depth of the shallowest sample, at which the last column of the table "
+    "compares all samples.",
+    "CDR3 Rarefaction and Extrapolation") if rf_samples else ""}
+
   <div class="section-header" style="margin-top:34px">
     <h2 style="font-size:1.15em">CDR3 annotation QC</h2>
   </div>
@@ -1402,6 +1521,9 @@ qc_dir = os.path.dirname(os.path.abspath(output_html))
 write_summary_tsv(boundary_qc, os.path.join(qc_dir, "cdr3_boundary_qc.tsv"))
 write_distribution_tsv(boundary_qc, os.path.join(qc_dir, "cdr3_boundary_offsets.tsv"))
 print("Writing CDR3 boundary QC to cdr3_boundary_qc.tsv and cdr3_boundary_offsets.tsv ...")
+# Written in every run, with only the header when no sequence could be given a CDR3.
+write_rarefaction_tsv(rf_summary, os.path.join(qc_dir, "cdr3_rarefaction.tsv"))
+print("Writing the CDR3 rarefaction to cdr3_rarefaction.tsv ...")
 if accounting:
     write_accounting_tsv(accounting, os.path.join(qc_dir, "sequence_accounting.tsv"))
     print("Writing the sequence accounting to sequence_accounting.tsv ...")

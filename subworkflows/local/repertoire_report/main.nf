@@ -46,5 +46,6 @@ workflow REPERTOIRE_REPORT {
     emit:
     report     = NANOREPERTOIRE_REPORT.out.report      // path: *.html
     accounting = NANOREPERTOIRE_REPORT.out.accounting  // path: sequence_accounting.tsv
+    rarefaction = NANOREPERTOIRE_REPORT.out.rarefaction // path: cdr3_rarefaction.tsv
     versions   = ch_versions                         // channel: [ versions.yml ]
 }

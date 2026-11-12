@@ -55,6 +55,10 @@ output:
       type: file
       description: Number of sequences of each sample at every step of the pipeline, and of those lost between steps
       pattern: "sequence_accounting.tsv"
+  - rarefaction:
+      type: file
+      description: Rarefaction and extrapolation of the distinct CDR3s of each sample, sample coverage and distinct CDR3s at the depth of the shallowest sample
+      pattern: "cdr3_rarefaction.tsv"
   - versions:
       type: file
       description: File containing software versions
