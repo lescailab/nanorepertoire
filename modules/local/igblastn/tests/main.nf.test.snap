@@ -1,0 +1,39 @@
+{
+    "igblastn-test": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test1",
+                            "single_end": true,
+                            "chunk": "00001"
+                        },
+                        "test1.00001.airr.tsv:md5,ccb29c828c3e9a0438707bcdd5c6cdcd"
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,7a0287311bbd56deebff6cff72a692b4"
+                ],
+                "airr": [
+                    [
+                        {
+                            "id": "test1",
+                            "single_end": true,
+                            "chunk": "00001"
+                        },
+                        "test1.00001.airr.tsv:md5,ccb29c828c3e9a0438707bcdd5c6cdcd"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,7a0287311bbd56deebff6cff72a692b4"
+                ]
+            }
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.04.8"
+        },
+        "timestamp": "2026-12-04T12:10:25.881394306"
+    }
+}

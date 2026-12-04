@@ -116,6 +116,15 @@ To further assist in reproducibility, you can use share and reuse [parameter fil
 > [!TIP]
 > If you wish to share such profile (such as upload as supplementary material for academic publications), make sure to NOT include cluster specific paths to files, nor institutional specific profiles.
 
+## Translation of the reads
+
+The merged reads are translated into VHH protein sequences in one of two ways, chosen with `--translation`:
+
+- `igblast` (default): [IgBLAST](https://www.ncbi.nlm.nih.gov/igblast/) aligns each read to the IGHV, IGHD and IGHJ genes of the alpaca (_Vicugna pacos_) from IMGT, and the VHH is the translation of the aligned V(D)J region of the reads that IgBLAST calls productive. The reads of each sample are annotated in chunks of `--igblast_chunk_size` reads (default 50,000), one task per chunk. The references are in `assets/igblast/alpaca`; another folder with the same structure can be given with `--igblast_references`.
+- `nanotranslate`: the in-house script `bin/translate.py` finds the VHH with sequence motifs (start `MAQ`, `QVQ`, `EVQ`, `VQL` or `LQL`, end `TVSS`) and uses no germline reference.
+
+In both cases the translations are filtered in the same way (70 to 150 residues, no undetermined residue, no tail after framework 4), and the CDR3 is annotated by nanoCDR-X without germline references.
+
 ## Core Nextflow arguments
 
 > [!NOTE]

@@ -11,7 +11,7 @@ from repertoire_metrics import abundance_metrics
 from cdr3_boundary_qc import summarise as summarise_boundaries, write_summary_tsv, write_distribution_tsv
 from rarefaction import (cdr3_abundances, summarise as summarise_depth, curve as rarefaction_curve,
                          write_tsv as write_rarefaction_tsv)
-from sequence_accounting import (CUTADAPT_SUFFIX, TRANSLATION_SUFFIX, ROWS as ACCOUNTING_ROWS, account,
+from sequence_accounting import (CUTADAPT_SUFFIX, TRANSLATION_SUFFIX, account, shown_rows,
                                  parse_cdr3_summary, parse_cutadapt_log, parse_translation_log, percentage,
                                  sample_name, write_tsv as write_accounting_tsv)
 
@@ -797,7 +797,7 @@ accounting_section = ""
 if accounting:
     acc_samples = sorted(accounting)
     acc_rows = ""
-    for key, description, unit, kind in ACCOUNTING_ROWS:
+    for key, description, unit, kind in shown_rows(accounting):
         if key == "read_pairs":
             acc_rows += f'<tr class="acc-block"><td colspan="{len(acc_samples) + 1}">Reads</td></tr>'
         if key == "clusters":

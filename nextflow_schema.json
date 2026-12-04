@@ -245,6 +245,28 @@
             "fa_icon": "fas fa-microscope",
             "description": "Specific options for the nanorepertoire pipeline.",
             "properties": {
+                "translation": {
+                    "type": "string",
+                    "default": "igblast",
+                    "enum": ["igblast", "nanotranslate"],
+                    "description": "How the merged reads are translated into VHH protein sequences.",
+                    "help_text": "`igblast` (default): IgBLAST aligns each read to the IMGT germline genes of the alpaca and the VHH is the translation of the productive V(D)J alignment. `nanotranslate`: the in-house script `bin/translate.py`, which finds the VHH with sequence motifs (start MAQ, QVQ, EVQ, VQL or LQL, end TVSS) and needs no germline reference. In both cases the CDR3 is annotated by nanoCDR-X without germline references.",
+                    "fa_icon": "fas fa-language"
+                },
+                "igblast_references": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "description": "Folder of the IgBLAST germline references (databases/ and igdata/), used with `--translation igblast`.",
+                    "help_text": "When not given, the pipeline uses assets/igblast/alpaca: the alpaca (Vicugna pacos) IGHV, IGHD and IGHJ genes of IMGT/GENE-DB, prepared by assets/igblast/build_references.py. A folder with the same structure and file names can be given instead.",
+                    "fa_icon": "fas fa-folder-open"
+                },
+                "igblast_chunk_size": {
+                    "type": "integer",
+                    "default": 50000,
+                    "minimum": 1,
+                    "description": "Number of reads in each chunk annotated by a separate IgBLAST task.",
+                    "fa_icon": "fas fa-cut"
+                },
                 "cdhit_identity": {
                     "type": "number",
                     "default": 0.9,

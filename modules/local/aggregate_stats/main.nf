@@ -66,6 +66,7 @@ process AGGREGATE_STATS {
             -P cdhitWordSize:'${params.cdhit_word_size}' \\
             -P loopFile:'loop_tree.qmd' \\
             -P calcTree:'${params.calculate_tree}' \\
+            -P translation:'${params.translation}' \\
             --output '${report.baseName}.html'
     )
     cp "\$render_dir"/*.RData "\$render_dir"/*.html "\$render_dir"/*.csv "\$render_dir"/cdr3_boost_overview_table.tsv .

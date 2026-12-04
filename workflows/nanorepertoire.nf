@@ -27,6 +27,10 @@ workflow NANOREPERTOIRE {
     ch_versions      = Channel.empty()
     ch_multiqc_files = Channel.empty()
     ch_adapterfile   = Channel.value(file(params.adapterfile, checkIfExists: true))
+    // IgBLAST references, needed only when IgBLAST translates the reads
+    ch_igblast_refs  = params.translation == 'igblast'
+        ? Channel.value(file(params.igblast_references ?: "${projectDir}/assets/igblast/alpaca", checkIfExists: true))
+        : Channel.value([])
 
     //
     // MODULE: Run FastQC
@@ -39,7 +43,8 @@ workflow NANOREPERTOIRE {
 
     FASTQ_TO_FASTA(
         input,
-        ch_adapterfile
+        ch_adapterfile,
+        ch_igblast_refs
     )
     ch_versions = ch_versions.mix(FASTQ_TO_FASTA.out.versions)
 
