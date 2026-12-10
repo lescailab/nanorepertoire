@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - FLASH now runs with `-M 180` (maximum expected overlap 180 bp instead of the default 65 bp), so that 2×300 read pairs over a VHH amplicon, which overlap by more than 65 bp, are merged.
 
-## 2.0.0 - 2026-07-23
+## 2.0.0 - 2026-10-27
 
 Second major release focused on repertoire analysis robustness, reporting refactor, ARM64 and container compatibility, and sustainability reporting.
 
