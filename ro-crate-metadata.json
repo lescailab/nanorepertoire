@@ -152,10 +152,10 @@
             },
             "url": [
                 "https://github.com/nf-core/nanorepertoire",
-                "https://nf-co.re/nanorepertoire/1.0.0/"
+                "https://nf-co.re/nanorepertoire/3.0.0/"
             ],
             "version": [
-                "1.0.0"
+                "3.0.0"
             ]
         },
         {
