@@ -8,8 +8,17 @@
                 "CDHIT_CDHIT": {
                     "cdhit": "4.8.1"
                 },
+                "CDR3_FAMILIES": {
+                    "python": "3.9.1"
+                },
+                "CLUSTER_CDR3": {
+                    "python": "3.9.1"
+                },
                 "CUTADAPT": {
                     "cutadapt": 4.9
+                },
+                "DISTINCT_SEQUENCES": {
+                    "python": "3.9.1"
                 },
                 "FASTQC": {
                     "fastqc": "0.12.1"
@@ -55,6 +64,17 @@
                 "cdhit/sample01.fasta.clstr",
                 "cdhit/sample02.fasta",
                 "cdhit/sample02.fasta.clstr",
+                "cdr3_families",
+                "cdr3_families/sample01_cdr3_families.tsv",
+                "cdr3_families/sample01_cdr3_family_members.tsv",
+                "cdr3_families/sample01_family_F1.svg",
+                "cdr3_families/sample01_family_F2.svg",
+                "cdr3_families/sample01_family_F3.svg",
+                "cdr3_families/sample02_cdr3_families.tsv",
+                "cdr3_families/sample02_cdr3_family_members.tsv",
+                "cdr3_families/sample02_family_F1.svg",
+                "cdr3_families/sample02_family_F2.svg",
+                "cdr3_families/sample02_family_F3.svg",
                 "cutadapt",
                 "cutadapt/sample01.cutadapt.log",
                 "cutadapt/sample01_1.trim.fastq.gz",
@@ -152,10 +172,12 @@
                 "nanocdrx/sample01_cdr3.fasta",
                 "nanocdrx/sample01_cdr3.hist",
                 "nanocdrx/sample01_cdr3.tsv",
+                "nanocdrx/sample01_cdr3_sequences.tsv",
                 "nanocdrx/sample01_cdr3_summary.tsv",
                 "nanocdrx/sample02_cdr3.fasta",
                 "nanocdrx/sample02_cdr3.hist",
                 "nanocdrx/sample02_cdr3.tsv",
+                "nanocdrx/sample02_cdr3_sequences.tsv",
                 "nanocdrx/sample02_cdr3_summary.tsv",
                 "pipeline_info",
                 "pipeline_info/nf_core_nanorepertoire_software_mqc_versions.yml",
@@ -173,17 +195,27 @@
                 "report/sequence_accounting.tsv"
             ],
             [
-                "cdr3_boost_overview_table.tsv:md5,30dbcd12c698056f4d5b9a9b6f9fdf5e",
-                "cdrcounts.csv:md5,7af82bd4bf21ddbe9bf1a1f875e762b6",
-                "cdrhists.csv:md5,b1f678a1dcd3c55268675b345bf8bd54",
+                "cdr3_boost_overview_table.tsv:md5,e9c66b0bc47c3fb5a4b12c6a91e74612",
+                "cdrcounts.csv:md5,c962477ea6f8fcfabadb20a4f86f265d",
+                "cdrhists.csv:md5,8e90bcb35e28cd1209a7db9c1efbf6e7",
                 "clusterbig.csv:md5,813fb74f45fa630e07e78522b5a7699e",
                 "clustercounts.csv:md5,5736d77de37f399f882e0f91ebdf6c7a",
-                "fastaSeq.csv:md5,c7792fdea87f9ee8c83fde9bef9c7cb9",
+                "fastaSeq.csv:md5,c9650421b8304144f399752205af671b",
                 "sampledata.tsv:md5,7b9ed0cc1a792098c002149340e2f4fe",
                 "sample01.fasta:md5,5a278ebe43ad4beebbfef40f189ae6ec",
                 "sample01.fasta.clstr:md5,b85f0bc9bb81c73488e8bd5d934485aa",
                 "sample02.fasta:md5,ec1233f4151a9b8fb3a192b707e25dcb",
                 "sample02.fasta.clstr:md5,15f8aec56e21e42395e834ca6558a364",
+                "sample01_cdr3_families.tsv:md5,cc01782a854d641c83d6f63db0026cdc",
+                "sample01_cdr3_family_members.tsv:md5,871802462e95e2f49952a5a48a7c933f",
+                "sample01_family_F1.svg:md5,141af17919ae629d0488aa8b82e9cbab",
+                "sample01_family_F2.svg:md5,aa588e777c0a82a0a7f4842d8c332d22",
+                "sample01_family_F3.svg:md5,fe32fe2339a0a6562ce7f154be686e15",
+                "sample02_cdr3_families.tsv:md5,519996b74133a04ff69d07302bf762b9",
+                "sample02_cdr3_family_members.tsv:md5,8c58f17851a8b5250acdd6e80c7720e3",
+                "sample02_family_F1.svg:md5,2826c52a6c2cc8a4fa88d14e0bb1caae",
+                "sample02_family_F2.svg:md5,060a5ffc1dd9548f0a229708898c81bd",
+                "sample02_family_F3.svg:md5,a24e03f39a2a2b958a9aa19140f7b724",
                 "sample01_1.trim.fastq.gz:md5,59230cd0ddccbcc2570da094a0d11979",
                 "sample01_2.trim.fastq.gz:md5,7a43f31adca405c0730727ca226b10fc",
                 "sample02_1.trim.fastq.gz:md5,abc5f1bec32d1a8beb4eeba9c95d2d50",
@@ -213,29 +245,31 @@
                 "multiqc_citations.txt:md5,4c806e63a283ec1b7e78cdae3a923d4f",
                 "multiqc_fastqc.txt:md5,8d58a776c90456a1379d149dc52c19d3",
                 "multiqc_general_stats.txt:md5,d6ddb7a49d90c11d580e30759786b5a0",
-                "sample01_cdr3.fasta:md5,ed66b94cf5c25bd176f63b15b58923df",
-                "sample01_cdr3.hist:md5,03a9a435485d095cef7ccf9b0e1c7045",
-                "sample01_cdr3.tsv:md5,98b699b10442921f4b924b9dd5eb2acc",
-                "sample01_cdr3_summary.tsv:md5,c854ea76469cc0099eea3128964ba0a2",
-                "sample02_cdr3.fasta:md5,1c85200f70ead8a2b49e5364363415ef",
-                "sample02_cdr3.hist:md5,9e252dcc842162057daf0325e68b53b2",
-                "sample02_cdr3.tsv:md5,02feb1a2bddd734abff16ff9caedc313",
-                "sample02_cdr3_summary.tsv:md5,3e6137eccdde160441c6a8a6398adfd0",
+                "sample01_cdr3.fasta:md5,e334849c7eb71c54953ff4f6c0f0cec4",
+                "sample01_cdr3.hist:md5,29f604343deeb1f28e3bc6524bc69e0f",
+                "sample01_cdr3.tsv:md5,af2be5163d8ca1dec71245f7aca85103",
+                "sample01_cdr3_sequences.tsv:md5,9e1607882d62f7a0f0baca1c7e1487dc",
+                "sample01_cdr3_summary.tsv:md5,dd40973517f67c09ef45ef00dfc77051",
+                "sample02_cdr3.fasta:md5,b47b51db6f8cda7f45aa38d543f0401c",
+                "sample02_cdr3.hist:md5,de4bf42fa9aec99dc4fb4db4ba5e2a71",
+                "sample02_cdr3.tsv:md5,6bc4fc9c76f0c80d35770db18bb014c2",
+                "sample02_cdr3_sequences.tsv:md5,f8fbaadfdd7dcd0f310a05b392820702",
+                "sample02_cdr3_summary.tsv:md5,7510a83619201b3332d02005e9c1b29d",
                 "sample01_clusters.summary:md5,bd0814fd200b0e15af83ea64b3e05eea",
                 "sample02_clusters.summary:md5,40ed5b4bab6568194418200421df615f",
                 "sample01_renamed.fastq.gz:md5,b837f0f81a15a414ee701a0a896800e8",
                 "sample02_renamed.fastq.gz:md5,7dd1b878970491719dafa24339d8ce04",
-                "cdr3_boundary_offsets.tsv:md5,88d6372957d7adbc8f3064b7466b4bbb",
-                "cdr3_boundary_qc.tsv:md5,a50c386fb6a45ce4bc209a64c0245a0f",
-                "cdr3_rarefaction.tsv:md5,5f614c29662fc32922e6741f395e66aa",
-                "sequence_accounting.tsv:md5,586812a3cedd70f19237858a2f433faf"
+                "cdr3_boundary_offsets.tsv:md5,7cb254f057a50adccdc8c58089139631",
+                "cdr3_boundary_qc.tsv:md5,30ef1766303eecf73fdf63f4447adad7",
+                "cdr3_rarefaction.tsv:md5,25944f7151d9ae82fb9d90bea65e6f5d",
+                "sequence_accounting.tsv:md5,3428d7a9dfaeadd78114c0c36f086f39"
             ]
         ],
         "meta": {
             "nf-test": "0.9.2",
             "nextflow": "25.04.8"
         },
-        "timestamp": "2026-12-04T12:20:49.573223959"
+        "timestamp": "2026-12-10T11:12:33.876414444"
     },
     "-profile test --translation nanotranslate": {
         "content": [
@@ -246,8 +280,17 @@
                 "CDHIT_CDHIT": {
                     "cdhit": "4.8.1"
                 },
+                "CDR3_FAMILIES": {
+                    "python": "3.9.1"
+                },
+                "CLUSTER_CDR3": {
+                    "python": "3.9.1"
+                },
                 "CUTADAPT": {
                     "cutadapt": 4.9
+                },
+                "DISTINCT_SEQUENCES": {
+                    "python": "3.9.1"
                 },
                 "FASTQC": {
                     "fastqc": "0.12.1"
@@ -290,6 +333,17 @@
                 "cdhit/sample01.fasta.clstr",
                 "cdhit/sample02.fasta",
                 "cdhit/sample02.fasta.clstr",
+                "cdr3_families",
+                "cdr3_families/sample01_cdr3_families.tsv",
+                "cdr3_families/sample01_cdr3_family_members.tsv",
+                "cdr3_families/sample01_family_F1.svg",
+                "cdr3_families/sample01_family_F2.svg",
+                "cdr3_families/sample01_family_F3.svg",
+                "cdr3_families/sample02_cdr3_families.tsv",
+                "cdr3_families/sample02_cdr3_family_members.tsv",
+                "cdr3_families/sample02_family_F1.svg",
+                "cdr3_families/sample02_family_F2.svg",
+                "cdr3_families/sample02_family_F3.svg",
                 "cutadapt",
                 "cutadapt/sample01.cutadapt.log",
                 "cutadapt/sample01_1.trim.fastq.gz",
@@ -382,10 +436,12 @@
                 "nanocdrx/sample01_cdr3.fasta",
                 "nanocdrx/sample01_cdr3.hist",
                 "nanocdrx/sample01_cdr3.tsv",
+                "nanocdrx/sample01_cdr3_sequences.tsv",
                 "nanocdrx/sample01_cdr3_summary.tsv",
                 "nanocdrx/sample02_cdr3.fasta",
                 "nanocdrx/sample02_cdr3.hist",
                 "nanocdrx/sample02_cdr3.tsv",
+                "nanocdrx/sample02_cdr3_sequences.tsv",
                 "nanocdrx/sample02_cdr3_summary.tsv",
                 "nanotranslate",
                 "nanotranslate/sample01_AA_translated.fasta",
@@ -410,17 +466,27 @@
                 "report/sequence_accounting.tsv"
             ],
             [
-                "cdr3_boost_overview_table.tsv:md5,fe3b9b3ab9b73d6358e66912480135a9",
-                "cdrcounts.csv:md5,7d8a9eee7f376e60a0c2621398f9dda8",
-                "cdrhists.csv:md5,252236c414f8054457b51838ff922071",
+                "cdr3_boost_overview_table.tsv:md5,e7389a58baf0dabebf4fdc0eec5c6a51",
+                "cdrcounts.csv:md5,89b662d944fe1d3be8c2ee29c890efe6",
+                "cdrhists.csv:md5,4646539c934398d2f4fe76de2b19439d",
                 "clusterbig.csv:md5,e75dcde5a6a2dfc59e80e3669784bba5",
                 "clustercounts.csv:md5,fb564e7fe5bf1a33d6fba14d59176674",
-                "fastaSeq.csv:md5,fbb861366ec6c850be67724ddbf84f88",
+                "fastaSeq.csv:md5,992c85878f406eb1dd8519508987860e",
                 "sampledata.tsv:md5,7b9ed0cc1a792098c002149340e2f4fe",
                 "sample01.fasta:md5,2db5af55b29860b92ef975a5415f8b75",
                 "sample01.fasta.clstr:md5,4887b6351708888f1fea963cbd4f57be",
                 "sample02.fasta:md5,4ec11e061cf28a3573a7ef47a7871fc9",
                 "sample02.fasta.clstr:md5,b2eb557d011eea70f8bbb9a3b74b282b",
+                "sample01_cdr3_families.tsv:md5,b4d88bda5a95ffaf4c9cc1ff471e7aa2",
+                "sample01_cdr3_family_members.tsv:md5,33e403a29bce06b59f5f36866e3fec54",
+                "sample01_family_F1.svg:md5,b130d158ced476a6cee0e7d4ee2478bb",
+                "sample01_family_F2.svg:md5,df999b750ac8e1c643e81625307107c9",
+                "sample01_family_F3.svg:md5,6a82b0d97de7b4d033c20f1ead970f0f",
+                "sample02_cdr3_families.tsv:md5,0744c9ea67e084945d65928c857babbb",
+                "sample02_cdr3_family_members.tsv:md5,fa3bfaa25203e66c350a8dacaf85748b",
+                "sample02_family_F1.svg:md5,f4b350879a7a0ceb8e67636c12d09e6b",
+                "sample02_family_F2.svg:md5,410e7316da6cf3aded28ed9fdc1ce4ce",
+                "sample02_family_F3.svg:md5,a24e03f39a2a2b958a9aa19140f7b724",
                 "sample01_1.trim.fastq.gz:md5,59230cd0ddccbcc2570da094a0d11979",
                 "sample01_2.trim.fastq.gz:md5,7a43f31adca405c0730727ca226b10fc",
                 "sample02_1.trim.fastq.gz:md5,abc5f1bec32d1a8beb4eeba9c95d2d50",
@@ -446,14 +512,16 @@
                 "multiqc_citations.txt:md5,4c806e63a283ec1b7e78cdae3a923d4f",
                 "multiqc_fastqc.txt:md5,8d58a776c90456a1379d149dc52c19d3",
                 "multiqc_general_stats.txt:md5,d6ddb7a49d90c11d580e30759786b5a0",
-                "sample01_cdr3.fasta:md5,a9874096d33194d9f21e46868a31af3a",
-                "sample01_cdr3.hist:md5,9393ec79635476f6b8360e8eab4ead5c",
-                "sample01_cdr3.tsv:md5,c75949d91ca19db1341c2e344533b8e9",
-                "sample01_cdr3_summary.tsv:md5,40e640aa89a18146341b66256ef8d41a",
-                "sample02_cdr3.fasta:md5,33cc555a3708bc1df32be91dc6f6ea10",
-                "sample02_cdr3.hist:md5,e8977ce72d45eb72f9395c7e6c01cd4e",
-                "sample02_cdr3.tsv:md5,cf3f5b27c6f48194d5f408ed73a6d3fc",
-                "sample02_cdr3_summary.tsv:md5,9ba355fc37f68387896295f0f9c23a98",
+                "sample01_cdr3.fasta:md5,979921adf2ddeea2dc06f4bf00e65338",
+                "sample01_cdr3.hist:md5,e512870cb8eaa8a6def0110ad18d4ca3",
+                "sample01_cdr3.tsv:md5,2412c1785bf00427bcbb0e5ffe596dec",
+                "sample01_cdr3_sequences.tsv:md5,89b1e8e5d9e130a17a2a414df366886c",
+                "sample01_cdr3_summary.tsv:md5,c2f6fd43e2f14d518c53af26cbd00ae7",
+                "sample02_cdr3.fasta:md5,e2ed9d0c2f89dd10223e0eb53235edfb",
+                "sample02_cdr3.hist:md5,92290435fe06c879fbfba26fd66ee1f4",
+                "sample02_cdr3.tsv:md5,9d5396b04e8580893dba095de568c3fc",
+                "sample02_cdr3_sequences.tsv:md5,44d2f78bf77447a8c61d3930ec11816c",
+                "sample02_cdr3_summary.tsv:md5,adbea67bd14c5ca4577c82f21b5639d7",
                 "sample01_AA_translated.fasta:md5,aa9f97d01938ad4515f230608488d16e",
                 "sample01_AA_translated.fasta.log:md5,93cfbb6cf0392bcc2eda35d437e3b69d",
                 "sample01_AA_translated.log:md5,d41d8cd98f00b204e9800998ecf8427e",
@@ -464,16 +532,16 @@
                 "sample02_clusters.summary:md5,e75776807b5e2a6bb777f1ed08ca5d8f",
                 "sample01_renamed.fastq.gz:md5,b837f0f81a15a414ee701a0a896800e8",
                 "sample02_renamed.fastq.gz:md5,7dd1b878970491719dafa24339d8ce04",
-                "cdr3_boundary_offsets.tsv:md5,2a877f0f3b52ea5cf3c713b01ba2a8bf",
-                "cdr3_boundary_qc.tsv:md5,4d15750849c3e0cc77410c150bb0f3ef",
-                "cdr3_rarefaction.tsv:md5,eede57e6dd464fdcb1cb5ef782b80dcb",
-                "sequence_accounting.tsv:md5,f04eda3c899cf16cb5c08a1f9fe144bf"
+                "cdr3_boundary_offsets.tsv:md5,a1fc3dd23138cd4cbf68ad1eeedb8401",
+                "cdr3_boundary_qc.tsv:md5,2ba070d986cd47b72e395372586819d7",
+                "cdr3_rarefaction.tsv:md5,0ededb697ff8a1669a5b4738367eb527",
+                "sequence_accounting.tsv:md5,0ba9adef7b1139c2a080b6b383cdd0cb"
             ]
         ],
         "meta": {
             "nf-test": "0.9.2",
             "nextflow": "25.04.8"
         },
-        "timestamp": "2026-12-04T12:16:28.680577286"
+        "timestamp": "2026-12-10T11:13:33.028579594"
     }
 }

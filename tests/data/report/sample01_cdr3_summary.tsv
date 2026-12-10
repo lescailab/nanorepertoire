@@ -1,2 +1,2 @@
-sample	input_sequences	excluded_length	excluded_nonstandard	sent_to_model	with_cdr3	no_cdr3	unique	non_unique	cdr3_too_long
-sample01	1059	0	0	1059	1059	0	648	411	0
+sample	input_sequences	excluded_length	excluded_nonstandard	sent_to_model	with_cdr3	no_cdr3	unique	non_unique	cdr3_too_long	sequences	sequences_with_cdr3	sequences_with_cluster_cdr3
+sample01	1059	0	0	1059	1059	0	648	411	0	4001	3990	3415

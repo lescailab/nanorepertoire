@@ -9,8 +9,8 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from repertoire_metrics import abundance_metrics
 from cdr3_boundary_qc import summarise as summarise_boundaries, write_summary_tsv, write_distribution_tsv
-from rarefaction import (cdr3_abundances, summarise as summarise_depth, curve as rarefaction_curve,
-                         write_tsv as write_rarefaction_tsv)
+from rarefaction import (BASES as RF_BASES, cdr3_abundances, cluster_abundances, summarise as summarise_depth,
+                         curve as rarefaction_curve, write_tsv as write_rarefaction_tsv)
 from sequence_accounting import (CUTADAPT_SUFFIX, TRANSLATION_SUFFIX, account, shown_rows,
                                  parse_cdr3_summary, parse_cutadapt_log, parse_translation_log, percentage,
                                  sample_name, write_tsv as write_accounting_tsv)
@@ -64,12 +64,20 @@ parser.add_argument("--translation-logs", nargs="*", default=[],
                     help="Per-sample translation logs (<sample>_AA_translated.fasta.log)")
 parser.add_argument("--cdr3-summaries", nargs="*", default=[],
                     help="Per-sample nanoCDR-X summaries (<sample>_cdr3_summary.tsv)")
+parser.add_argument("--cdr3-sequences", nargs="*", default=[],
+                    help="Per-sample CDR3 of every sequence (<sample>_cdr3_sequences.tsv, bin/cluster_cdr3.py)")
+parser.add_argument("--cdr3-families", nargs="*", default=[],
+                    help="Per-sample CDR3 families (<sample>_cdr3_families.tsv, bin/cdr3_families.py)")
 parser.add_argument("--output", default="nanorepertoire_report.html", help="Output HTML file path")
 parser.add_argument("--identity-threshold", type=float, default=90.0,
                     help="CD-HIT sequence identity threshold used for clustering, as a percentage "
                          "(default: 90.0)")
 parser.add_argument("--word-size", type=int, default=5,
                     help="CD-HIT word size (-n) used for clustering (default: 5)")
+parser.add_argument("--family-identity", type=float, default=0.8,
+                    help="Identity used for the CDR3 families, as a fraction (default: 0.8)")
+parser.add_argument("--family-min-length", type=int, default=8,
+                    help="CDR3s shorter than this were linked only to identical CDR3s (default: 8)")
 
 args = parser.parse_args()
 
@@ -168,8 +176,8 @@ var_len    = sum((x - mean_len)**2 for x in all_cdr3_lens) / len(all_cdr3_lens) 
 sd_len     = math.sqrt(var_len)
 median_len = sorted(all_cdr3_lens)[len(all_cdr3_lens)//2] if all_cdr3_lens else 0
 
-# Number of cluster representatives for which nanoCDR-X returned a CDR3: fastaSeq.csv has
-# one row per representative, and rows with no called CDR3 carry "NA" in the CDR3 column.
+# Number of clusters with a CDR3: fastaSeq.csv has one row per cluster, named after its
+# representative, with the CDR3 of its most abundant sequence, or "NA" when none has one.
 reps_with_cdr3 = sum(
     1 for r in fastaseq if (r.get("CDR3") or "").strip() not in ("", "NA")
 )
@@ -215,6 +223,35 @@ if cutadapt_by_sample or translation_by_sample or cdr3_summary_by_sample:
             cutadapt_by_sample.get(s), translation_by_sample.get(s),
             counts_by_sample.get(s), cdr3_summary_by_sample.get(s))
 
+# Translation used by the run, recognised from the translation logs: only the IgBLAST log
+# counts the reads without a V gene (bin/igblast_translate.py).
+if any(c.get("no_v_gene") is not None for c in translation_by_sample.values()):
+    translation_methods = (
+        "The VHH region of each merged read was translated with <strong>IgBLAST</strong> 1.22.0 (Ye et al. 2013), "
+        "aligned on either strand to the IMGT germline genes of the alpaca (IGHV, IGHD and IGHJ of IMGT/GENE-DB). "
+        "Reads with a productive rearrangement (V and J genes in the same frame, no stop codon) were kept, as the "
+        "translation of the aligned region without alignment gaps, cut after the first framework 4. Translations "
+        "with an undetermined residue, shorter than 70 or longer than 150 residues, or running on after a complete "
+        "framework 4 were discarded. The germline genes are used only to translate: the CDR3 is annotated without them.")
+else:
+    translation_methods = (
+        "The VHH region of each merged read was translated from a start motif (MAQ, QVQ, EVQ, VQL or LQL) to the TVSS end "
+        "motif that follows the framework-4 tryptophan (WG.G), or to the end of the first framework 4 when its TVSS differs "
+        "by one residue, on either strand; reads without exact motifs were searched "
+        "again with anchors that tolerate one substitution, confirmed by residues conserved in the IMGT alpaca germline. "
+        "Regions out of frame, with a stop codon or an undetermined residue, shorter than 70 residues (primer "
+        "dimers and VHH fragments; a complete VHH is longer than 100 residues), longer than 150 residues (two VHH joined) "
+        "or running on after a complete framework 4 were discarded.")
+
+# CDR3 families of each sample (bin/cdr3_families.py)
+FAMILIES_SUFFIX = "_cdr3_families.tsv"
+families_by_sample = {}
+for p in args.cdr3_families:
+    with open(p, newline="") as handle:
+        families_by_sample[sample_name(p, FAMILIES_SUFFIX)] = list(csv.DictReader(handle, delimiter="\t"))
+family_identity = f"{args.family_identity * 100:g}%"
+family_min_length = args.family_min_length
+
 # Diversity metrics table
 div_metrics = []
 for r in clustercounts:
@@ -238,16 +275,30 @@ for r in clustercounts:
     row["Total_Clusters"] = total or row["Clusters"]
     div_metrics.append(row)
 
-# Sequencing depth: rarefaction and extrapolation of the CDR3s of each sample. Every
-# clustered sequence takes the CDR3 of its cluster representative, so the abundance of a
-# CDR3 is the number of sequences in the clusters that carry it (see bin/rarefaction.py).
-rf_abundance, rf_without = cdr3_abundances(clusterbig, fastaseq)
-rf_samples = [s for s in samples if sum(rf_abundance.get(s, {}).values()) > 0]
-rf_common_depth = min((sum(rf_abundance[s].values()) for s in rf_samples), default=None)
-rf_summary = {}
-for s in rf_samples:
-    rf_summary[s] = summarise_depth(list(rf_abundance[s].values()), rf_common_depth)
-    rf_summary[s]["without_cdr3"] = rf_without.get(s, 0)
+# Sequencing depth: rarefaction and extrapolation of each sample on two units, the CDR3 of
+# each sequence and the CD-HIT clusters (see bin/rarefaction.py).
+SEQUENCES_SUFFIX = "_cdr3_sequences.tsv"
+cdr3_tables = {}
+for p in args.cdr3_sequences:
+    with open(p, newline="") as handle:
+        cdr3_tables[sample_name(p, SEQUENCES_SUFFIX)] = list(csv.DictReader(handle, delimiter="\t"))
+rf_abundance = {
+    "cdr3": {s: list(c.values()) for s, c in cdr3_abundances(cdr3_tables).items()},
+    "cluster": cluster_abundances(clusterbig),
+}
+rf_samples, rf_common_depth, rf_summary = {}, {}, {}
+for basis, _, _ in RF_BASES:
+    rf_samples[basis] = [s for s in samples if sum(rf_abundance[basis].get(s, [])) > 0]
+    rf_common_depth[basis] = min((sum(rf_abundance[basis][s]) for s in rf_samples[basis]), default=None)
+    for s in rf_samples[basis]:
+        summary = summarise_depth(rf_abundance[basis][s], rf_common_depth[basis])
+        if basis == "cdr3":
+            # sequences of the sample on which nanoCDR-X found no CDR3, from the CDR3 summary
+            cs = cdr3_summary_by_sample.get(s, {})
+            if cs.get("sequences") is not None and cs.get("sequences_with_cdr3") is not None:
+                summary["without_cdr3"] = cs["sequences"] - cs["sequences_with_cdr3"]
+        rf_summary[(s, basis)] = summary
+rf_any = any(rf_samples.values())
 
 
 def fmt_metric(value, digits=3, suffix=""):
@@ -646,48 +697,54 @@ def top10_panel(desc, title):
 </figure>
 """
 
-# ── Fig 12: Rarefaction and extrapolation of the CDR3s ────────────────────
-fig12_traces = []
-rf_ymax = 0
-for s in rf_samples:
-    observed, extrapolated = rarefaction_curve(list(rf_abundance[s].values()))
-    rf_ymax = max(rf_ymax, extrapolated[-1][1])
-    fig12_traces.append({
-        "x": [d for d, _ in observed], "y": [round(v, 1) for _, v in observed],
-        "name": s, "legendgroup": s, "type": "scatter", "mode": "lines",
-        "meta": sample_role(s, "line"),
-        "hovertemplate": f"<b>{s}</b><br>%{{x:,}} sequences: %{{y:,.0f}} distinct CDR3s<extra></extra>"
-    })
-    fig12_traces.append({
-        "x": [d for d, _ in extrapolated], "y": [round(v, 1) for _, v in extrapolated],
-        "name": s, "legendgroup": s, "showlegend": False, "type": "scatter", "mode": "lines",
-        "meta": sample_role(s, "dash"),
-        "hovertemplate": f"<b>{s}</b> (extrapolated)<br>%{{x:,}} sequences: %{{y:,.0f}} distinct CDR3s<extra></extra>"
-    })
-    fig12_traces.append({
-        "x": [observed[-1][0]], "y": [round(observed[-1][1], 1)],
-        "name": s, "legendgroup": s, "showlegend": False, "type": "scatter", "mode": "markers",
-        "meta": sample_role(s, "dot"),
-        "hovertemplate": f"<b>{s}</b>: sequenced depth<br>%{{x:,}} sequences, %{{y:,}} distinct CDR3s<extra></extra>"
-    })
-if rf_common_depth:
-    fig12_traces.append({
-        "x": [rf_common_depth, rf_common_depth], "y": [0, rf_ymax],
-        "name": "Common depth", "showlegend": False, "type": "scatter", "mode": "lines",
-        "meta": {"role": "guide"},
-        "hovertemplate": f"Common depth: {rf_common_depth:,} sequences<extra></extra>"
-    })
-fig12_layout = {
-    "xaxis": {"title": {"text": "Sequences drawn"}, "tickformat": ",d", "rangemode": "tozero"},
-    "yaxis": {"title": {"text": "Distinct CDR3s"}, "tickformat": ",d", "rangemode": "tozero"},
-    "hovermode": "closest",
-    "legend": {"title": {"text": "Sample"}},
-}
+# ── Fig 12 and 13: Rarefaction and extrapolation, CDR3 of each sequence and clusters ──
+def rarefaction_figure(basis, unit):
+    traces, ymax = [], 0
+    for s in rf_samples[basis]:
+        observed, extrapolated = rarefaction_curve(rf_abundance[basis][s])
+        ymax = max(ymax, extrapolated[-1][1])
+        traces.append({
+            "x": [d for d, _ in observed], "y": [round(v, 1) for _, v in observed],
+            "name": s, "legendgroup": s, "type": "scatter", "mode": "lines",
+            "meta": sample_role(s, "line"),
+            "hovertemplate": f"<b>{s}</b><br>%{{x:,}} sequences: %{{y:,.0f}} distinct {unit}<extra></extra>"
+        })
+        traces.append({
+            "x": [d for d, _ in extrapolated], "y": [round(v, 1) for _, v in extrapolated],
+            "name": s, "legendgroup": s, "showlegend": False, "type": "scatter", "mode": "lines",
+            "meta": sample_role(s, "dash"),
+            "hovertemplate": f"<b>{s}</b> (extrapolated)<br>%{{x:,}} sequences: %{{y:,.0f}} distinct {unit}<extra></extra>"
+        })
+        traces.append({
+            "x": [observed[-1][0]], "y": [round(observed[-1][1], 1)],
+            "name": s, "legendgroup": s, "showlegend": False, "type": "scatter", "mode": "markers",
+            "meta": sample_role(s, "dot"),
+            "hovertemplate": f"<b>{s}</b>: sequenced depth<br>%{{x:,}} sequences, %{{y:,}} distinct {unit}<extra></extra>"
+        })
+    depth = rf_common_depth[basis]
+    if depth:
+        traces.append({
+            "x": [depth, depth], "y": [0, ymax],
+            "name": "Common depth", "showlegend": False, "type": "scatter", "mode": "lines",
+            "meta": {"role": "guide"},
+            "hovertemplate": f"Common depth: {depth:,} sequences<extra></extra>"
+        })
+    layout = {
+        "xaxis": {"title": {"text": "Sequences drawn"}, "tickformat": ",d", "rangemode": "tozero"},
+        "yaxis": {"title": {"text": f"Distinct {unit}"}, "tickformat": ",d", "rangemode": "tozero"},
+        "hovermode": "closest",
+        "legend": {"title": {"text": "Sample"}},
+    }
+    return traces, layout
+
+
+fig12_traces, fig12_layout = rarefaction_figure("cdr3", "CDR3s")
+fig13_traces, fig13_layout = rarefaction_figure("cluster", "clusters")
 
 # Beyond eight samples every sample has the same colour, so a legend would not tell
 # them apart: the samples are then named in the tooltips and in the tables.
 if N_SAMPLES > 8:
-    for lay in (fig4_layout, fig7_layout, fig9_layout, fig11_layout, fig12_layout):
+    for lay in (fig4_layout, fig7_layout, fig9_layout, fig11_layout, fig12_layout, fig13_layout):
         lay["showlegend"] = False
     fig5_traces[0]["textposition"] = "none"
 
@@ -697,7 +754,7 @@ if N_SAMPLES > 8:
 # Height of each plot in pixels; the heatmap grows with the number of samples.
 FIG_HEIGHT = {"fig1": 400, "fig2": 400, "fig3": 400, "fig4": 380, "fig5": 400,
               "fig6": max(240, 110 + 38 * N_SAMPLES), "fig7": 380, "fig8": 420,
-              "fig9": 420, "fig11": 380, "fig12": 460}
+              "fig9": 420, "fig11": 380, "fig12": 460, "fig13": 460}
 
 
 def make_fig(fig_id, traces, layout, desc="", title=""):
@@ -762,34 +819,96 @@ def fmt_count(value):
 
 
 rf_rows = ""
-for s in rf_samples:
-    r = rf_summary[s]
-    gain = (f' <span class="acc-pct">(+{r["gain_at_double_pct"]:.0f}%)</span>'
-            if r["gain_at_double_pct"] is not None else "")
-    rf_rows += (
-        f"<tr><td><strong>{s}</strong></td>"
-        f"<td>{r['sequences']:,}</td>"
-        f"<td>{r['distinct']:,}</td>"
-        f"<td>{r['coverage_pct']:.1f}%</td>"
-        f"<td>{r['new_per_1000']:.1f}</td>"
-        f"<td>{fmt_count(r['expected_at_double'])}{gain}</td>"
-        f"<td>{fmt_count(r['distinct_at_common_depth'])}</td></tr>"
-    )
+for s in samples:
+    for basis, label, unit in RF_BASES:
+        r = rf_summary.get((s, basis))
+        if r is None:
+            continue
+        gain = (f' <span class="acc-pct">(+{r["gain_at_double_pct"]:.0f}%)</span>'
+                if r["gain_at_double_pct"] is not None else "")
+        rf_rows += (
+            f"<tr><td><strong>{s}</strong></td>"
+            f"<td>{label}</td>"
+            f"<td>{r['sequences']:,}</td>"
+            f"<td>{r['distinct']:,} {unit}</td>"
+            f"<td>{r['coverage_pct']:.1f}%</td>"
+            f"<td>{r['new_per_1000']:.1f}</td>"
+            f"<td>{fmt_count(r['expected_at_double'])}{gain}</td>"
+            f"<td>{fmt_count(r['distinct_at_common_depth'])} at {r['common_depth']:,}</td></tr>"
+        )
 rf_table = f"""
 <div class="table-wrap">
 <table class="metrics-table">
   <thead><tr>
-    <th>Sample</th><th>Sequences with a CDR3</th><th>Distinct CDR3s</th>
-    <th title="Estimated probability that one more sequence carries a CDR3 already seen">Sample coverage</th>
-    <th title="Distinct CDR3s expected among 1000 more sequences than the sequenced depth">New CDR3s per 1000 more sequences</th>
-    <th title="Extrapolated number of distinct CDR3s at twice the sequenced depth, and the gain over the observed number">Expected distinct CDR3s at twice the depth</th>
-    <th title="Expected number of distinct CDR3s among {rf_common_depth or 0:,} sequences, the depth of the shallowest sample">Distinct CDR3s at {rf_common_depth or 0:,} sequences</th>
+    <th>Sample</th><th>Unit</th><th>Sequences</th><th>Distinct</th>
+    <th title="Estimated probability that one more sequence belongs to a CDR3 or cluster already seen">Sample coverage</th>
+    <th title="Distinct CDR3s or clusters expected among 1000 more sequences than the sequenced depth">New per 1000 more sequences</th>
+    <th title="Extrapolated number of distinct CDR3s or clusters at twice the sequenced depth, and the gain over the observed number">Expected distinct at twice the depth</th>
+    <th title="Expected number of distinct CDR3s or clusters at the depth of the shallowest sample, for the same unit">Distinct at the common depth</th>
   </tr></thead>
   <tbody>{rf_rows}</tbody>
 </table>
-</div>""" if rf_samples else (
-    '<p class="section-intro">The rarefaction could not be computed: no clustered sequence could be '
-    'given the CDR3 of its cluster representative.</p>')
+</div>""" if rf_any else (
+    '<p class="section-intro">The rarefaction could not be computed: no sample has clustered sequences.</p>')
+
+# CDR3 families: one row per sample, then the largest families of each sample
+families_section = ""
+if families_by_sample:
+    fam_rows, top_rows = "", ""
+    for s in sorted(families_by_sample):
+        fams = families_by_sample[s]
+        seqs = sum(to_int(f["sequences"]) for f in fams)
+        multi = [f for f in fams if to_int(f["cdr3s"]) > 1]
+        in_multi = sum(to_int(f["sequences"]) for f in multi)
+        summary = cdr3_summary_by_sample.get(s, {})
+        own, same = summary.get("sequences_with_cdr3"), summary.get("sequences_with_cluster_cdr3")
+        same_pct = f"{100 * same / own:.1f}%" if own and same is not None else '<span class="na">NA</span>'
+        top = fams[0] if fams else None
+        fam_rows += (
+            f"<tr><td><strong>{html_escape(s)}</strong></td>"
+            f"<td>{sum(to_int(f['cdr3s']) for f in fams):,}</td>"
+            f"<td>{len(fams):,}</td><td>{len(multi):,}</td>"
+            f"<td>{100 * in_multi / seqs if seqs else 0:.1f}%</td>"
+            f"<td>{to_float(top['percent']) if top else 0:.1f}%</td>"
+            f"<td>{same_pct}</td></tr>")
+        for f in fams[:5]:
+            top_rows += (
+                f"<tr><td>{html_escape(s)}</td><td>{html_escape(f['family'])}</td>"
+                f"<td><code>{html_escape(f['top_cdr3'])}</code></td><td>{to_int(f['length'])}</td>"
+                f"<td>{to_int(f['cdr3s']):,}</td><td>{to_int(f['sequences']):,}</td>"
+                f"<td>{to_float(f['percent']):.2f}%</td></tr>")
+    families_section = f"""
+  <div id="families" class="section-header" style="margin-top:34px">
+    <h2 style="font-size:1.15em">CDR3 families</h2>
+  </div>
+  <div class="section-intro">
+    CD-HIT groups whole VHH sequences, so variants of one CDR3 can fall into several clusters when the rest of the
+    VHH differs. Here the CDR3s themselves are grouped, each sequence with its own CDR3: two CDR3s of the same length
+    are linked when at least {family_identity} of their positions are identical, and a family is a connected group of
+    linked CDR3s (single linkage), the usual definition of a clonal family when no germline genes are used. CDR3s
+    shorter than {family_min_length} residues are linked only to identical CDR3s. The last column is the share of the
+    sequences with a CDR3 whose own CDR3 is the one reported for their cluster. The families of each sample, their
+    members and trees of the largest families are in <code>cdr3_families/</code>.
+  </div>
+  <div class="table-wrap">
+  <table class="metrics-table">
+    <thead><tr>
+      <th>Sample</th><th>Distinct CDR3s</th><th>Families</th><th>Families with more than one CDR3</th>
+      <th>Sequences in those families</th><th>Largest family</th>
+      <th title="Sequences whose own CDR3 is the CDR3 reported for their cluster, among the sequences with a CDR3">Sequences with the CDR3 of their cluster</th>
+    </tr></thead>
+    <tbody>{fam_rows}</tbody>
+  </table>
+  </div>
+  <div class="table-wrap">
+  <table class="metrics-table">
+    <thead><tr>
+      <th>Sample</th><th>Family</th><th>Most frequent CDR3</th><th>Length</th><th>Distinct CDR3s</th>
+      <th>Sequences</th><th>Share of the sequences with a CDR3</th>
+    </tr></thead>
+    <tbody>{top_rows}</tbody>
+  </table>
+  </div>"""
 
 # Sequence accounting table: one column per sample, steps in bold, the losses
 # between two steps indented below them.
@@ -802,7 +921,7 @@ if accounting:
             acc_rows += f'<tr class="acc-block"><td colspan="{len(acc_samples) + 1}">Reads</td></tr>'
         if key == "clusters":
             acc_rows += (f'<tr class="acc-block"><td colspan="{len(acc_samples) + 1}">'
-                         f'Cluster representatives</td></tr>')
+                         f'Clusters</td></tr>')
         cells = ""
         for s in acc_samples:
             value = accounting[s].get(key)
@@ -830,9 +949,8 @@ if accounting:
     How many sequences of each sample reach every step of the pipeline, and where the others were lost.
     Rows in bold are the steps; the rows below a step, marked with −, are the sequences lost before the next one,
     with the reason. The upper block counts reads: read pairs until FLASH merges each pair into one read, then
-    reads and translated sequences. The lower block counts <strong>cluster representatives</strong>: CD-HIT keeps
-    one representative per cluster and only representatives are annotated by nanoCDR-X, so these numbers are not
-    comparable with the upper block. Percentages are relative to the first row of each block. NA means that the
+    reads and translated sequences. The lower block counts <strong>clusters</strong>: each cluster reports the CDR3
+    of its most abundant sequence, so these numbers are not comparable with the upper block. Percentages are relative to the first row of each block. NA means that the
     count could not be read. The same counts are written to <code>sequence_accounting.tsv</code> next to this report.
   </div>
   {acc_warnings}
@@ -1228,9 +1346,9 @@ html = f"""<!DOCTYPE html>
   </div>
   <div class="kpi-grid">
     <div class="kpi-card">
-      <div class="kpi-label">Representatives with a CDR3</div>
+      <div class="kpi-label">Clusters with a CDR3</div>
       <div class="kpi-value">{reps_with_cdr3:,}</div>
-      <div class="kpi-sub">Cluster representatives, all samples</div>
+      <div class="kpi-sub">CDR3 of their most abundant sequence, all samples</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Total Clusters (CD-HIT)</div>
@@ -1308,7 +1426,7 @@ html = f"""<!DOCTYPE html>
   </div>
   <div class="grid-2">
     {make_fig("fig5", fig5_traces, fig5_layout,
-      "Number of distinct CDR3 sequences per sample, among the cluster representatives: a CDR3 carried by several "
+      "Number of distinct CDR3 sequences per sample, among the CDR3s of the clusters: a CDR3 carried by several "
       "clusters of the sample is counted once. Like every raw count it grows with sequencing depth, so samples "
       "sequenced at different depths are compared with the clusters per 1000 sequences of section 1.",
       "Unique CDR3 Sequences per Sample")}
@@ -1325,28 +1443,39 @@ html = f"""<!DOCTYPE html>
     <h2 style="font-size:1.15em">Sequencing depth and rarefaction</h2>
   </div>
   <div class="section-intro">
-    Has each sample been sequenced deeply enough to see its CDR3s, and can samples sequenced at different depths be
-    compared? Each clustered sequence takes the CDR3 of its cluster representative, as everywhere in this report, so
-    the abundance of a CDR3 is the number of sequences in the clusters that carry it. The rarefaction curve gives, for
-    any number of sequences drawn at random from a sample, the expected number of distinct CDR3s, computed exactly from
-    these abundances (Hurlbert 1971); its dotted part extrapolates the curve to twice the sequenced depth (Chao et al.
-    2014), beyond which the extrapolation is not reliable. A curve still rising at the sequenced depth means that more
-    sequencing would find more CDR3s. The sample coverage is the estimated probability that one more sequence carries a
-    CDR3 already seen (Chao &amp; Jost 2012): a coverage close to 100% on a curve that still rises means that the
-    abundant CDR3s have been seen and those still missing are rare. CDR3s seen only once include sequencing errors as
-    well as rare clones, which this report cannot tell apart, so the extrapolation can overstate the CDR3s still to be
-    found. Every curve uses all the sequences of the sample, singletons included. The same numbers are written to
+    Has each sample been sequenced deeply enough to see its repertoire, and can samples sequenced at different depths
+    be compared? The question is asked on two units. <strong>CDR3 of each sequence</strong>: every sequence counts with
+    the CDR3 found on its own amino-acid sequence, so the abundance of a CDR3 is the number of sequences that carry it;
+    this is the clonotype defined on the CDR3, the unit of most repertoire studies; sequences without a CDR3 are left
+    out. <strong>CD-HIT clusters</strong>: the whole VHH grouped at the clustering identity, the unit of the rest of
+    this report; the abundance of a cluster is its number of sequences. The two answers differ: variants of a CDR3
+    within a cluster count as separate CDR3s in the first and as one cluster in the second, so the CDR3 curve is
+    higher and saturates later. The rarefaction curve gives, for any number of sequences drawn at random from a sample,
+    the expected number of distinct CDR3s or clusters, computed exactly from these abundances (Hurlbert 1971); its
+    dotted part extrapolates the curve to twice the sequenced depth (Chao et al. 2014), beyond which the extrapolation
+    is not reliable. A curve still rising at the sequenced depth means that more sequencing would find more. The sample
+    coverage is the estimated probability that one more sequence belongs to a CDR3 or cluster already seen (Chao &amp;
+    Jost 2012): a coverage close to 100% on a curve that still rises means that the abundant ones have been seen and
+    those still missing are rare. CDR3s and clusters seen only once include sequencing errors as well as rare clones,
+    which this report cannot tell apart, so the extrapolation can overstate what is still to be found; they are kept,
+    because the extrapolation and the coverage are computed from them. The same numbers are written to
     <code>cdr3_rarefaction.tsv</code> next to this report.
     <br><cite>Hurlbert 1971. Ecology. doi:10.2307/1934145 · Chao &amp; Jost 2012. Ecology. doi:10.1890/11-1952.1 ·
     Chao et al. 2014. Ecol. Monogr. doi:10.1890/13-0133.1</cite>
   </div>
   {rf_table}
   {make_fig("fig12", fig12_traces, fig12_layout,
-    "Expected number of distinct CDR3s (y) against the number of sequences drawn from the sample (x), one curve per "
-    "sample. Solid line: rarefaction up to the sequenced depth, marked by a dot; dotted line: extrapolation to twice "
-    "that depth. The vertical line marks the depth of the shallowest sample, at which the last column of the table "
-    "compares all samples.",
-    "CDR3 Rarefaction and Extrapolation") if rf_samples else ""}
+    "Expected number of distinct CDR3s (y) against the number of sequences with a CDR3 drawn from the sample (x), one "
+    "curve per sample, counting the CDR3 of each sequence. Solid line: rarefaction up to the sequenced depth, marked "
+    "by a dot; dotted line: extrapolation to twice that depth. The vertical line marks the depth of the shallowest "
+    "sample, at which the last column of the table compares all samples.",
+    "Rarefaction and Extrapolation: CDR3 of Each Sequence") if rf_samples["cdr3"] else ""}
+  {make_fig("fig13", fig13_traces, fig13_layout,
+    "Expected number of distinct CD-HIT clusters (y) against the number of clustered sequences drawn from the sample "
+    "(x), one curve per sample. Solid line: rarefaction up to the sequenced depth, marked by a dot; dotted line: "
+    "extrapolation to twice that depth. The vertical line marks the depth of the shallowest sample.",
+    "Rarefaction and Extrapolation: CD-HIT Clusters") if rf_samples["cluster"] else ""}
+  {families_section}
 
   <div class="section-header" style="margin-top:34px">
     <h2 style="font-size:1.15em">CDR3 annotation QC</h2>
@@ -1446,15 +1575,10 @@ html = f"""<!DOCTYPE html>
       <p>Paired-end FASTQ reads were adapter-trimmed with <strong>Cutadapt</strong> and merged with <strong>FLASH</strong>
       with a maximum expected overlap of 180 bp (<code>-M 180</code>, suited to 2&times;300 reads over a VHH amplicon) and
       otherwise its default settings (minimum overlap 10 bp, maximum mismatch density 0.25) and one thread, so that the reads keep their input order.
-      The VHH region of each merged read was translated from a start motif (MAQ, QVQ, EVQ, VQL or LQL) to the TVSS end
-      motif that follows the framework-4 tryptophan (WG.G), or to the end of the first framework 4 when its TVSS differs
-      by one residue, on either strand; reads without exact motifs were searched
-      again with anchors that tolerate one substitution, confirmed by residues conserved in the IMGT alpaca germline.
-      Regions out of frame, with a stop codon or an undetermined residue, shorter than 70 residues (primer
-      dimers and VHH fragments; a complete VHH is longer than 100 residues), longer than 150 residues (two VHH joined)
-      or running on after a complete framework 4 were discarded.</p>
-      <p>The CDR3 of each cluster representative was annotated with <strong>nanoCDR-X</strong> (Bagordo et al. 2026),
-      a deep-learning model for nanobody CDR annotation.</p>
+      {translation_methods}</p>
+      <p>Every distinct translated sequence was annotated with <strong>nanoCDR-X</strong> (Bagordo et al. 2026),
+      a deep-learning model for nanobody CDR annotation; each cluster is reported with its most abundant sequence
+      and the CDR3 of that sequence.</p>
     </div>
 
     <div class="methods-card">
@@ -1476,6 +1600,7 @@ html = f"""<!DOCTYPE html>
       <p><strong>Clusters per 1000 sequences:</strong> richness normalised by sequencing depth. Absolute cluster counts are not comparable between libraries sequenced at different depths; this ratio is.</p>
       <p><strong>CDR3 length evenness (H'):</strong> Shannon entropy of the CDR3 <em>length</em> distribution. It measures how evenly paratope lengths are spread and is reported separately from the abundance-based indices above, which it must not be confused with.</p>
       <p><strong>% Expanded Clonotypes:</strong> fraction of clusters with ≥5 members. It describes how the sequences are distributed among the clusters; the possible causes of a large cluster are listed in section 1.</p>
+      <p><strong>CDR3 families:</strong> two CDR3s of the same length are linked when at least {family_identity} of their positions are identical; a family is a connected group of linked CDR3s (single linkage). CDR3s shorter than {family_min_length} residues are linked only to identical CDR3s.</p>
       <p><strong>Intra-clonal homogeneity:</strong> distribution, across clusters, of the mean percent identity of the non-representative members to the cluster representative. Singleton clusters are excluded, the quantity being undefined for them. It is a descriptive summary bounded below by the {identity_pct} clustering threshold, not a germline-referenced mutation rate.</p>
     </div>
 
@@ -1491,6 +1616,7 @@ html = f"""<!DOCTYPE html>
         <li>Martin 2011. <em>EMBnet.journal</em>. doi:10.14806/ej.17.1.200 (Cutadapt)</li>
         <li>Magoč &amp; Salzberg 2011. <em>Bioinformatics</em>. doi:10.1093/bioinformatics/btr507 (FLASH)</li>
         <li>Li &amp; Godzik 2006. <em>Bioinformatics</em>. doi:10.1093/bioinformatics/btl158 (CD-HIT)</li>
+        <li>Ye et al. 2013. <em>Nucleic Acids Res.</em> doi:10.1093/nar/gkt382 (IgBLAST)</li>
         <li>Bagordo et al. 2026. <em>J. Chem. Inf. Model.</em> doi:10.1021/acs.jcim.6c00716 (nanoCDR-X)</li>
         <li>Lefranc et al. 2003. <em>Dev. Comp. Immunol.</em> doi:10.1016/s0145-305x(02)00039-3 (IMGT numbering)</li>
         <li>Mitchell &amp; Colwell 2018. <em>Proteins</em>. doi:10.1002/prot.25497</li>
@@ -1521,9 +1647,9 @@ qc_dir = os.path.dirname(os.path.abspath(output_html))
 write_summary_tsv(boundary_qc, os.path.join(qc_dir, "cdr3_boundary_qc.tsv"))
 write_distribution_tsv(boundary_qc, os.path.join(qc_dir, "cdr3_boundary_offsets.tsv"))
 print("Writing CDR3 boundary QC to cdr3_boundary_qc.tsv and cdr3_boundary_offsets.tsv ...")
-# Written in every run, with only the header when no sequence could be given a CDR3.
+# Written in every run, with only the header when no sample has clustered sequences.
 write_rarefaction_tsv(rf_summary, os.path.join(qc_dir, "cdr3_rarefaction.tsv"))
-print("Writing the CDR3 rarefaction to cdr3_rarefaction.tsv ...")
+print("Writing the rarefaction (CDR3 of each sequence and clusters) to cdr3_rarefaction.tsv ...")
 if accounting:
     write_accounting_tsv(accounting, os.path.join(qc_dir, "sequence_accounting.tsv"))
     print("Writing the sequence accounting to sequence_accounting.tsv ...")

@@ -10,9 +10,10 @@ The counts come from files the pipeline already writes:
   default) or by ``bin/translate.py`` (``--translation nanotranslate``), with
   the reads rescued by its tolerant anchors;
 * the cluster sizes of ``clusterbig.csv``: sequences in clusters and number of
-  clusters, i.e. of cluster representatives;
-* ``<sample>_cdr3_summary.tsv``: representatives excluded before nanoCDR-X, sent
-  to it, with and without a CDR3, and with a distinct CDR3.
+  clusters;
+* ``<sample>_cdr3_summary.tsv`` (``bin/cluster_cdr3.py``): the clusters by the
+  outcome of the CDR3 annotation of their sequences, with and without a CDR3, and
+  with a distinct CDR3.
 
 Every step is followed by the losses that separate it from the next one, so
 that each row of the table can be checked against its neighbours. A count that
@@ -73,15 +74,15 @@ ROWS = [
     ("fr4_cut", "of which cut after the first framework 4", "sequences", "note"),
     ("not_clustered", "translated but missing from the clusters", "sequences", "loss"),
     ("clustered", "Sequences in clusters (CD-HIT)", "sequences", "step"),
-    ("clusters", "Clusters, one representative each (CD-HIT)", "representatives", "step"),
-    ("excluded_length", "outside the 70-150 residues accepted by nanoCDR-X", "representatives", "loss"),
-    ("excluded_nonstandard", "non-standard residue, not accepted by nanoCDR-X", "representatives", "loss"),
-    ("sent_to_model", "Representatives annotated by nanoCDR-X", "representatives", "step"),
-    ("no_cdr3", "no CDR3 called", "representatives", "loss"),
-    ("with_cdr3", "Representatives with a CDR3", "representatives", "step"),
-    ("non_unique", "same CDR3 as another representative of the sample", "representatives", "loss"),
-    ("cdr3_too_long", "CDR3 longer than 50 residues", "representatives", "loss"),
-    ("unique", "Distinct CDR3 sequences", "representatives", "step"),
+    ("clusters", "Clusters (CD-HIT)", "clusters", "step"),
+    ("excluded_length", "every sequence outside the 70-150 residues accepted by nanoCDR-X", "clusters", "loss"),
+    ("excluded_nonstandard", "every sequence with a residue not accepted by nanoCDR-X", "clusters", "loss"),
+    ("sent_to_model", "Clusters annotated by nanoCDR-X", "clusters", "step"),
+    ("no_cdr3", "no CDR3 called on any sequence", "clusters", "loss"),
+    ("with_cdr3", "Clusters with a CDR3 (that of their most abundant sequence)", "clusters", "step"),
+    ("non_unique", "same CDR3 as another cluster of the sample", "clusters", "loss"),
+    ("cdr3_too_long", "CDR3 longer than 50 residues", "clusters", "loss"),
+    ("unique", "Distinct CDR3 sequences", "clusters", "step"),
 ]
 # Rows written by only one of the two translations: bin/igblast_translate.py, bin/translate.py.
 TRANSLATION_ONLY_ROWS = {"no_v_gene", "no_j_gene", "vj_frameshift", "not_productive", "fr4_cut",
@@ -178,8 +179,8 @@ def account(cutadapt=None, translation=None, cluster_sizes=None, cdr3=None):
     if cdr3:
         if counts["clusters"] is not None and cdr3.get("input_sequences") != counts["clusters"]:
             warnings.append(
-                f"nanoCDR-X received {cdr3.get('input_sequences'):,} representatives, "
-                f"but CD-HIT produced {counts['clusters']:,} clusters")
+                f"the CDR3 summary counts {cdr3.get('input_sequences'):,} clusters, "
+                f"but CD-HIT produced {counts['clusters']:,}")
         checks = [
             ("input_sequences", ["excluded_length", "excluded_nonstandard", "sent_to_model"]),
             ("sent_to_model", ["no_cdr3", "with_cdr3"]),

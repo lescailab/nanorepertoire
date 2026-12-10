@@ -81,31 +81,35 @@ def test_empty_sample_is_undefined():
     assert rf.summarise([]) is None
 
 
-def test_abundances_join_clusters_to_their_representative():
+def test_cdr3_abundances_count_the_cdr3_of_each_sequence():
+    tables = {
+        "s1": [{"CDR3": "AAA", "sequences": "10", "clusters": "2"},
+               {"CDR3": "CCC", "sequences": "3", "clusters": "1"},
+               {"CDR3": "NA", "sequences": "4", "clusters": "1"}],   # not a CDR3: left out
+        "s2": [{"CDR3": "AAA", "sequences": "1", "clusters": "1"}],
+    }
+    assert rf.cdr3_abundances(tables) == {"s1": {"AAA": 10, "CCC": 3}, "s2": {"AAA": 1}}
+
+
+def test_cluster_abundances_are_the_cluster_sizes():
     clusterbig = [
         {"Representative": "1", "Count": "10", "Sample": "s1"},
         {"Representative": "2", "Count": "5", "Sample": "s1"},
-        {"Representative": "3", "Count": "2", "Sample": "s1"},
-        {"Representative": "4", "Count": "7", "Sample": "s1"},
         {"Representative": "1", "Count": "3", "Sample": "s2"},
+        {"Representative": "9", "Count": "x", "Sample": "s2"},     # unreadable: skipped
     ]
-    fastaseq = [
-        {"ID": "1", "CDR3": "AAA", "sample": "s1"},
-        {"ID": "2", "CDR3": "AAA", "sample": "s1"},   # same CDR3 as cluster 1: abundances add up
-        {"ID": "3", "CDR3": "NA", "sample": "s1"},    # no CDR3 called
-        {"ID": "1", "CDR3": "CCC", "sample": "s2"},
-    ]
-    abundances, without = rf.cdr3_abundances(clusterbig, fastaseq)
-    assert abundances["s1"] == {"AAA": 15}
-    assert abundances["s2"] == {"CCC": 3}
-    assert without == {"s1": 9}   # 2 with no CDR3 + 7 whose representative is missing
+    assert rf.cluster_abundances(clusterbig) == {"s1": [10, 5], "s2": [3]}
 
 
-def test_tsv_has_one_line_per_sample_and_na_where_undefined(tmp_path):
+def test_tsv_has_one_line_per_sample_and_unit_and_na_where_undefined(tmp_path):
     out = tmp_path / "r.tsv"
-    summaries = {"s1": dict(rf.summarise(ABUNDANCE, 20), without_cdr3=0), "s2": None}
+    summaries = {("s1", "cluster"): rf.summarise([5, 4, 3]),
+                 ("s1", "cdr3"): dict(rf.summarise(ABUNDANCE, 20), without_cdr3=0),
+                 ("s2", "cdr3"): None}
     rf.write_tsv(summaries, out)
     lines = out.read_text().splitlines()
     assert lines[0].split("\t") == [name for name, _ in rf.TSV_COLUMNS]
-    assert lines[1].startswith("s1\t62\t10\t6\t3\t")
-    assert lines[2] == "s2" + "\tNA" * (len(rf.TSV_COLUMNS) - 1)
+    assert lines[1].startswith("s1\tcdr3\t62\t10\t6\t3\t")
+    assert lines[2].startswith("s1\tcluster\t12\t3\t0\t0\t100.00\t")
+    assert lines[2].endswith("\tNA")                     # no sequences without a CDR3 for the clusters
+    assert lines[3] == "s2\tcdr3" + "\tNA" * (len(rf.TSV_COLUMNS) - 2)

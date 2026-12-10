@@ -68,7 +68,9 @@ workflow NANOREPERTOIRE {
             .flatten()
             .filter { it.name.endsWith('_AA_translated.fasta.log') }
             .collect(sort: { a, b -> a.name <=> b.name }),
-        FASTA_CLUSTERING.out.cdrsummary.map { meta, summary -> summary }.collect(sort: { a, b -> a.name <=> b.name })
+        FASTA_CLUSTERING.out.cdrsummary.map { meta, summary -> summary }.collect(sort: { a, b -> a.name <=> b.name }),
+        FASTA_CLUSTERING.out.cdrsequences.map { meta, sequences -> sequences }.collect(sort: { a, b -> a.name <=> b.name }),
+        FASTA_CLUSTERING.out.families.map { meta, families -> families }.collect(sort: { a, b -> a.name <=> b.name })
     )
     ch_versions = ch_versions.mix(REPERTOIRE_REPORT.out.versions)
 

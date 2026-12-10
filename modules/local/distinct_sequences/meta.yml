@@ -1,0 +1,45 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "distinct_sequences"
+description: Writes each distinct translated sequence once (bin/cluster_cdr3.py distinct), the input of nanoCDR-X
+keywords:
+  - nanobodies
+  - cdr3
+  - repertoire
+tools:
+  - "python":
+      description: "Python 3 standard library."
+      homepage: "https://www.python.org/"
+      documentation: "https://docs.python.org/3/"
+      licence: ["PSF-2.0"]
+
+input:
+  - meta:
+      type: map
+      description: |
+        Groovy Map containing sample information
+        e.g. `[ id:'sample1' ]`
+  - translated:
+      type: file
+      description: Translated VHH sequences of the sample
+      pattern: "*.fasta"
+
+output:
+  - meta:
+      type: map
+      description: |
+        Groovy Map containing sample information
+        e.g. `[ id:'sample1' ]`
+  - fasta:
+      type: file
+      description: Distinct sequences, each under the name of the first sequence that carries it
+      pattern: "*_distinct.fasta"
+  - versions:
+      type: file
+      description: File containing software versions
+      pattern: "versions.yml"
+
+authors:
+  - "@davidebag"
+maintainers:
+  - "@davidebag"

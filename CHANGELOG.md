@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Added`
 
-- Added a "Sequencing depth and rarefaction" section to the interactive report, and `report/cdr3_rarefaction.tsv`: for each sample, the exact rarefaction curve of the distinct CDR3s, its extrapolation to twice the sequenced depth, the sample coverage and the distinct CDR3s at the depth of the shallowest sample, computed by `bin/rarefaction.py` from the cluster sizes and the CDR3 of each cluster representative.
+- Added a "Sequencing depth and rarefaction" section to the interactive report, and `report/cdr3_rarefaction.tsv`: for each sample and for two units, the CDR3 of each sequence and the CD-HIT clusters, the exact rarefaction curve, its extrapolation to twice the sequenced depth, the sample coverage and the distinct units at the depth of the shallowest sample, computed by `bin/rarefaction.py` from `nanocdrx/*_cdr3_sequences.tsv` and the cluster sizes.
 
 - Added the translation of the reads with IgBLAST 1.22.0 (`IGBLASTN`, `IGBLAST_TRANSLATE`, `bin/igblast_translate.py`), now the default (`--translation igblast`). Each read is aligned to the IMGT germline genes of the alpaca (`assets/igblast/alpaca`, built from IMGT/GENE-DB release 202649-1 by `assets/igblast/build_references.py`; `--igblast_references`), in chunks of `--igblast_chunk_size` reads; the VHH is the translation of the productive V(D)J alignment, cut at the first framework 4 and filtered as the in-house translation filters its own. The CDR3 is still annotated by nanoCDR-X. The in-house translation remains available with `--translation nanotranslate`. The sequence accounting table counts the reads lost because IgBLAST found no V or J gene, V and J out of frame, or another non-productive call.
 
+- Added the CDR3 families (`CDR3_FAMILIES`, `bin/cdr3_families.py`): the CDR3s of the sequences of each sample are grouped into families of CDR3s of the same length with at least `--cdr3_family_identity` (0.8) identical positions, linked by single linkage; CDR3s shorter than `--cdr3_family_min_length` (8) are linked only to identical ones. Outputs in `cdr3_families/` (families, members, trees of the three largest families) and a "CDR3 families" section in the interactive report.
+
 ### `Changed`
+
+- nanoCDR-X now annotates every distinct translated sequence (`DISTINCT_SEQUENCES`, in chunks of `--nanocdrx_chunk_size` sequences), not only the cluster representatives, and each cluster is reported with its most abundant sequence and the CDR3 of that sequence (`CLUSTER_CDR3`, `bin/cluster_cdr3.py`) instead of the representative chosen by CD-HIT, the longest sequence of the cluster. `nanocdrx/*_cdr3.tsv` gains the columns `cdr3_sequences`, `cluster_sequences`, `cluster_cdr3s`, `sequence_count` and `sequence_rule`, the CDR3 summary counts the sequences with a CDR3 and those with the CDR3 of their cluster, and `nanocdrx/*_cdr3_sequences.tsv` counts the sequences of every CDR3.
+- The methods summary of the interactive report describes the translation actually used (IgBLAST or the in-house script).
 
 - FLASH now runs with `-M 180` (maximum expected overlap 180 bp instead of the default 65 bp), so that 2×300 read pairs over a VHH amplicon, which overlap by more than 65 bp, are merged.
 

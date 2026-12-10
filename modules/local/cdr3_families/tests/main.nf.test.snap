@@ -1,0 +1,75 @@
+{
+    "cdr3_families-test": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test1"
+                        },
+                        "test1_cdr3_families.tsv:md5,16ded4dfa0bd9e5449758b2fb35b0c7c"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "test1"
+                        },
+                        "test1_cdr3_family_members.tsv:md5,28aa1b9dfbae5659d54119f07ff54e55"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "test1"
+                        },
+                        [
+                            "test1_family_F1.svg:md5,49dbf629d808557acfff8d4e48967759",
+                            "test1_family_F2.svg:md5,5cd58aab72d76a07e635e231d0155e00",
+                            "test1_family_F3.svg:md5,b68bbe76f88255c7f26a70c7d2860f2a"
+                        ]
+                    ]
+                ],
+                "3": [
+                    "versions.yml:md5,a2e97b81b13cc5e661c102fe2afc5f16"
+                ],
+                "families": [
+                    [
+                        {
+                            "id": "test1"
+                        },
+                        "test1_cdr3_families.tsv:md5,16ded4dfa0bd9e5449758b2fb35b0c7c"
+                    ]
+                ],
+                "members": [
+                    [
+                        {
+                            "id": "test1"
+                        },
+                        "test1_cdr3_family_members.tsv:md5,28aa1b9dfbae5659d54119f07ff54e55"
+                    ]
+                ],
+                "trees": [
+                    [
+                        {
+                            "id": "test1"
+                        },
+                        [
+                            "test1_family_F1.svg:md5,49dbf629d808557acfff8d4e48967759",
+                            "test1_family_F2.svg:md5,5cd58aab72d76a07e635e231d0155e00",
+                            "test1_family_F3.svg:md5,b68bbe76f88255c7f26a70c7d2860f2a"
+                        ]
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,a2e97b81b13cc5e661c102fe2afc5f16"
+                ]
+            }
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.04.8"
+        },
+        "timestamp": "2026-12-10T11:02:53.924178104"
+    }
+}

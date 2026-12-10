@@ -125,6 +125,12 @@ The merged reads are translated into VHH protein sequences in one of two ways, c
 
 In both cases the translations are filtered in the same way (70 to 150 residues, no undetermined residue, no tail after framework 4), and the CDR3 is annotated by nanoCDR-X without germline references.
 
+## CDR3 of the clusters and CDR3 families
+
+nanoCDR-X annotates every distinct translated sequence, in chunks of `--nanocdrx_chunk_size` sequences (default 100,000), one task per chunk, so that each sequence has its own CDR3. Each CD-HIT cluster is reported with its most abundant sequence and the CDR3 of that sequence, instead of the representative chosen by CD-HIT (the longest sequence of the cluster).
+
+The CDR3s of the sequences are also grouped into families: two CDR3s of the same length are linked when at least `--cdr3_family_identity` of their positions are identical (default 0.8), and a family is a connected group of linked CDR3s. CDR3s shorter than `--cdr3_family_min_length` residues (default 8) are linked only to identical CDR3s.
+
 ## Core Nextflow arguments
 
 > [!NOTE]

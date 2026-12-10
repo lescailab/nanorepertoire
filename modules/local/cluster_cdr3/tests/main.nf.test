@@ -1,0 +1,58 @@
+nextflow_process {
+    name "Test Process CLUSTER_CDR3"
+    script "../main.nf"
+    process "CLUSTER_CDR3"
+    config "./nextflow.config"
+    tag "modules"
+    tag "cluster_cdr3"
+
+    setup {
+        run("CDHIT_CDHIT") {
+            script "../../../nf-core/cdhit/cdhit/main.nf"
+            process {
+                """
+                input[0] = [
+                    [ id:'test1' ], // meta map
+                    file("https://raw.githubusercontent.com/lescailab/testdata/master/nanobodies/test01_aa.fasta", checkIfExists: true)
+                ]
+                """
+            }
+        }
+        run("NANOCDRX") {
+            script "../../nanocdrx/main.nf"
+            process {
+                """
+                // one chunk holding every sequence: the CDR3 table is named test1.00001_cdr3.tsv
+                input[0] = [
+                    [ id:'test1', chunk:'00001' ], // meta map
+                    file("https://raw.githubusercontent.com/lescailab/testdata/master/nanobodies/test01_aa.fasta", checkIfExists: true)
+                ]
+                """
+            }
+        }
+    }
+
+    test("cluster_cdr3-test") {
+
+        when {
+            process {
+                """
+                input[0] = CDHIT_CDHIT.out.clusters.map { meta, clstr -> [
+                    meta,
+                    clstr,
+                    file("https://raw.githubusercontent.com/lescailab/testdata/master/nanobodies/test01_aa.fasta", checkIfExists: true)
+                ] }.combine(NANOCDRX.out.tsv.map { meta, tsv -> [ tsv ] })
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+
+    }
+
+}
