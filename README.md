@@ -25,38 +25,56 @@
 **lescailab/nanorepertoire** is a Nextflow-based bioinformatics pipeline designed to characterise *nanobody repertoires* from raw sequencing data (FASTQ files).
 It performs quality control, read preprocessing, translation, clustering, and CDR3 extraction, producing comprehensive reports that describe nanobody diversity and repertoire composition.
 
-The workflow is divided into three main subworkflows:
+<p align="center">
+  <img src="docs/images/nanorepertoire_metro_map.png" width="900" alt="Metro map of nanorepertoire 3.0.0">
+</p>
+
+The workflow is divided into three main subworkflows, shown as coloured areas in this map:
+
+<p align="center">
+  <img src="docs/images/nanorepertoire_metro_map_subworkflows.png" width="900" alt="Metro map of nanorepertoire 3.0.0 with its three subworkflows">
+</p>
 
 ### 1. `fastq_to_fasta`
-Processes raw sequencing data to produce translated FASTA sequences:
-- **FastQC** – quality control of raw reads
-- **Cutadapt** – adapter trimming
-- **FLASH** – paired-end read merging
+Turns the raw read pairs into translated VHH sequences:
+- **Cutadapt** – adapter trimming, with the adapters given in `--adapterfile`
+- **FLASH** – merging of each read pair into one read, with a maximum expected overlap of 180 bp (`-M 180`), because 2x300 reads over a VHH amplicon overlap by more than the default 65 bp
 - **Rename** – standardized renaming of merged reads
-- **IgBLAST** – translation of the VHH region of each read, aligned to the IMGT germline genes of the alpaca (default; `--translation nanotranslate` uses the in-house motif-based script instead, which needs no germline reference)
+- **IgBLAST** – alignment of each merged read to the IMGT germline genes of the alpaca (or to the references given in `--igblast_references`), in chunks of `--igblast_chunk_size` reads, and translation of the productive VHH region (default; `--translation nanotranslate` uses the in-house motif-based script instead, which needs no germline reference)
+
+**FastQC** checks the quality of the raw reads alongside this subworkflow; its reports are gathered by MultiQC.
 
 ### 2. `fasta_clustering`
 Clusters and analyses translated nanobody sequences:
-- **CD-HIT** – clustering of identical or highly similar sequences (configurable identity threshold)
+- **CD-HIT** – clustering of identical or highly similar sequences (identity threshold `--cdhit_identity`, 90% by default)
 - **ReadCDHIT** – extraction and summarization of cluster statistics
-- **Nanocdr-x** – CDR3 annotation of every distinct translated sequence; each cluster is reported with its most abundant sequence and the CDR3 of that sequence
+- **Distinct sequences** – each distinct translated sequence is kept once, so that it is annotated once however many reads carry it
+- **nanoCDR-X** – CDR3 annotation of every distinct translated sequence, in chunks of `--nanocdrx_chunk_size` sequences
+- **Cluster CDR3** – every sequence takes the CDR3 of its own amino-acid sequence; each cluster is reported with its most abundant sequence and the CDR3 of that sequence
 - **CDR3 families** – grouping of similar CDR3s (same length, at least 80% identity, single linkage), with trees of the largest families
 
 ### 3. `repertoire_report`
 Generates the reports. Statistical aggregation and visualisation are separate steps, so new panels can be added to the interactive report without touching the analytical modules:
-- **MultiQC** – aggregation of QC metrics across all initial samples
 - **Aggregate Stats (R-based)** – statistical data engine for production of summary tables (`.csv`, `.tsv`), serialized objects (`.RData`), and static scientific summaries.
 - **Nanorepertoire Report (Python-based)** – generation of a modern, interactive HTML dashboard based on the aggregated metrics.
+
+**MultiQC**, run at the end of the workflow, gathers the FastQC reports of all samples.
 
 ## Parameters
 
 | Parameter | Default | Description |
 | :--- | :--- | :--- |
+| `--adapterfile` | none, required | FASTA file of the adapters removed by Cutadapt. |
+| `--translation` | `igblast` | How the merged reads are translated: `igblast` (germline alignment) or `nanotranslate` (motif-based, no germline reference). |
+| `--igblast_references` | alpaca references in `assets/igblast/alpaca` | Folder of the IgBLAST germline references (`databases/` and `igdata/`), used with `--translation igblast`. |
+| `--igblast_chunk_size` | `50000` | Number of reads in each chunk annotated by a separate IgBLAST task. |
 | `--cdhit_identity` | `0.9` | Sequence identity threshold for CD-HIT clustering. Also reported verbatim in the HTML report. |
 | `--cdhit_word_size` | `5` | Word size (`-n`) used by CD-HIT. Must be compatible with `--cdhit_identity`. |
+| `--nanocdrx_chunk_size` | `100000` | Number of distinct translated sequences in each chunk annotated by a separate nanoCDR-X task. |
+| `--cdr3_family_identity` | `0.8` | Minimum identity between two CDR3s of the same length linked in a CDR3 family. |
+| `--cdr3_family_min_length` | `8` | CDR3s shorter than this are linked only to identical CDR3s. |
 | `--cluster_size_threshold` | `1` | Minimum sequences per cluster for inclusion in reports. |
-| `--calculate_tree` | `false` | Enable/disable phylogenetic tree calculation. |
-| `--adapterfile` | `null` | Custom adapter file for Cutadapt. |
+| `--calculate_tree` | `false` | In the static report, align the CDR3s of the clusters larger than `--cluster_size_threshold` for each individual with Clustal Omega and draw a neighbour-joining tree. |
 
 ## Usage
 
@@ -79,20 +97,24 @@ CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
 NXF_VER=25.04.0 nextflow run lescailab/nanorepertoire \
   -profile conda \
   --input samplesheet.csv \
+  --adapterfile adapters.fa \
   --outdir results/
 ```
 
 ## Pipeline output
 
 The pipeline produces:
-- **Translated Sequences**: Amino acid sequences in FASTA format.
+- **Translated Sequences**: Amino acid sequences in FASTA format (`igblast/`, or `nanotranslate/` with `--translation nanotranslate`).
 - **Cluster Stats**: Detailed statistics on nanobody clusters.
+- **CDR3 annotation** (`nanocdrx/`): the CDR3 of every cluster and of every sequence (`*_cdr3_sequences.tsv`).
+- **CDR3 families** (`cdr3_families/`): families of similar CDR3s, with trees of the largest ones.
 - **QC Reports**: `multiqc_report.html` for technical quality metrics.
 - **Hybrid Reports**:
     - `analysis_report.html`: Static scientific summary (R/Quarto).
     - `nanorepertoire_report.html`: Interactive dashboard (Python/Plotly), a single file that opens without a network connection when the plotly package is installed, as in the pipeline container.
     - `nanobodies_report.RData`: Serialized R object for downstream analysis.
 - **Annotation QC**: `cdr3_boundary_qc.tsv` and `cdr3_boundary_offsets.tsv`, comparing the called CDR3 boundaries with the IMGT definition of the CDR3 (CDR3-IMGT).
+- **Report tables**: `sequence_accounting.tsv` (reads and clusters kept and lost at each step) and `cdr3_rarefaction.tsv` (rarefaction and coverage on the two units).
 
 The file-by-file description of the output directories, including the schema of every table, is in [`docs/output.md`](docs/output.md).
 
@@ -172,4 +194,3 @@ Key contributors: Davide Bagordo.
 If you use lescailab/nanorepertoire, please cite: [10.5281/zenodo.17379842](https://doi.org/10.5281/zenodo.17379842)
 
 An extensive list of references for the tools used can be found in [`CITATIONS.md`](CITATIONS.md).
-for proper execution.
