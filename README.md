@@ -90,12 +90,12 @@ CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
 2. Run the pipeline:
 
 > [!WARNING]
-> This pipeline currently requires **Nextflow version 25.04.0** due to syntax updates in newer Nextflow versions. You must set the `NXF_VER` environment variable when running the pipeline.
-> We highly recommend using the `conda` profile for managing software dependencies.
+> The pipeline is developed and tested with **Nextflow 25.04** (25.04.8 in our runs); newer Nextflow releases have not been tested. Set the version with the `NXF_VER` environment variable, as in the example below.
+> We run the pipeline with the `docker` profile; the `singularity`, `apptainer` and `conda` profiles are also available. On Google Cloud we run it on Google Batch, with the executor settings in a configuration file given with `-c`.
 
 ```bash
-NXF_VER=25.04.0 nextflow run lescailab/nanorepertoire \
-  -profile conda \
+NXF_VER=25.04.8 nextflow run lescailab/nanorepertoire \
+  -profile docker \
   --input samplesheet.csv \
   --adapterfile adapters.fa \
   --outdir results/
