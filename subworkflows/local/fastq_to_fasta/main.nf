@@ -45,8 +45,14 @@ workflow FASTQ_TO_FASTA {
         // parallel, then the IgBLAST tables of a sample are read in the order of the chunks
         // (zero-padded chunk numbers, so that the file names sort in that order)
         ch_chunks = RENAME.out.renamed.flatMap { meta, reads ->
-            reads.splitFastq(by: params.igblast_chunk_size, file: true, compress: true)
-                .withIndex()
+            def chunks = reads.splitFastq(by: params.igblast_chunk_size, file: true, compress: true)
+            // An empty merged file is split into no chunk at all, IgBLAST would never run for the sample and
+            // the join below would drop it without a word: stop instead, naming the sample.
+            if (!chunks) {
+                error("No read pair of sample '${meta.id}' was merged by FLASH, so there is nothing to translate. " +
+                      "Check the adapters (--adapterfile) and the read overlap of this sample.")
+            }
+            chunks.withIndex()
                 .collect { chunk, i -> [ meta + [ chunk: String.format('%05d', i + 1) ], chunk ] }
         }
         IGBLASTN(ch_chunks, igblast_refs)

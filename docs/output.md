@@ -46,12 +46,12 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/) and processes d
 
 `*_clusters.summary` is produced by `bin/readcdout.py` from the `.clstr` file written by CD-HIT and has the following schema:
 
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `Representative` | string | Identifier of the sequence CD-HIT chose as the cluster representative. |
-| `Count` | integer | Number of sequences in the cluster, representative included. |
-| `Identity` | float or `NA` | Mean percent identity of the **non-representative** members to the representative, as reported by CD-HIT. `NA` for singleton clusters: with a single member there is nothing to compare against the representative, so the mean is undefined. It is not 100%. |
-| `Identity_n` | integer | Number of members contributing to `Identity`, i.e. `Count - 1`. `0` for singletons. |
+| Column           | Type          | Description                                                                                                                                                                                                                                                   |
+| :--------------- | :------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Representative` | string        | Identifier of the sequence CD-HIT chose as the cluster representative.                                                                                                                                                                                        |
+| `Count`          | integer       | Number of sequences in the cluster, representative included.                                                                                                                                                                                                  |
+| `Identity`       | float or `NA` | Mean percent identity of the **non-representative** members to the representative, as reported by CD-HIT. `NA` for singleton clusters: with a single member there is nothing to compare against the representative, so the mean is undefined. It is not 100%. |
+| `Identity_n`     | integer       | Number of members contributing to `Identity`, i.e. `Count - 1`. `0` for singletons.                                                                                                                                                                           |
 
 Because `Identity` is nullable, any downstream consumer must exclude `NA` rather than coerce it to a number: coercing to `0` places singletons at the origin of the identity histogram, and coercing to `100` asserts a perfect identity that was never measured. Values are bounded below by the clustering threshold (`--cdhit_identity`), since CD-HIT does not admit a sequence into a cluster below it.
 
@@ -75,40 +75,40 @@ Because `Identity` is nullable, any downstream consumer must exclude `NA` rather
 
 `*_cdr3.tsv` has the following schema:
 
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `ID` | string | Identifier of the cluster representative, as in the CD-HIT output: it names the cluster. |
-| `CDR3` | string or `NA` | CDR3 of `sequence`. `NA` when no sequence of the cluster has a CDR3. |
-| `sequence` | string | The most abundant amino-acid sequence of the cluster (see above). |
-| `unique` | string | Status of the cluster, one of the values below. Despite its name, the column holds a status, not a flag. |
-| `cdr3_sequences` | integer | Sequences of the cluster carrying its CDR3. |
-| `cluster_sequences` | integer | Sequences in the cluster. |
-| `cluster_cdr3s` | integer | Distinct CDR3s among the sequences of the cluster. |
-| `sequence_count` | integer | Sequences of the cluster identical to `sequence`. |
-| `sequence_rule` | string | `most_abundant`, or `most_abundant_with_cdr3` when the most abundant sequence has no CDR3 and the most abundant one with a CDR3 was taken. |
+| Column              | Type           | Description                                                                                                                                |
+| :------------------ | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| `ID`                | string         | Identifier of the cluster representative, as in the CD-HIT output: it names the cluster.                                                   |
+| `CDR3`              | string or `NA` | CDR3 of `sequence`. `NA` when no sequence of the cluster has a CDR3.                                                                       |
+| `sequence`          | string         | The most abundant amino-acid sequence of the cluster (see above).                                                                          |
+| `unique`            | string         | Status of the cluster, one of the values below. Despite its name, the column holds a status, not a flag.                                   |
+| `cdr3_sequences`    | integer        | Sequences of the cluster carrying its CDR3.                                                                                                |
+| `cluster_sequences` | integer        | Sequences in the cluster.                                                                                                                  |
+| `cluster_cdr3s`     | integer        | Distinct CDR3s among the sequences of the cluster.                                                                                         |
+| `sequence_count`    | integer        | Sequences of the cluster identical to `sequence`.                                                                                          |
+| `sequence_rule`     | string         | `most_abundant`, or `most_abundant_with_cdr3` when the most abundant sequence has no CDR3 and the most abundant one with a CDR3 was taken. |
 
-| Status | Meaning |
-| :--- | :--- |
-| `unique` | The cluster has a CDR3; first cluster of the sample with this CDR3. Counted in `*_cdr3.hist` and written to `*_cdr3.fasta`. |
-| `non-unique` | The cluster has a CDR3; an earlier cluster of the sample has the same one. |
-| `cdr3-too-long` | The CDR3 of the cluster is longer than 50 residues; kept out of the histogram. |
-| `no-cdr3` | No sequence of the cluster has a CDR3; the representative was sent to the model and no CDR3 was called. |
-| `excluded-length` | No sequence of the cluster has a CDR3; the representative was not sent to the model: shorter than 70 or longer than 150 residues. |
+| Status                 | Meaning                                                                                                                                         |
+| :--------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unique`               | The cluster has a CDR3; first cluster of the sample with this CDR3. Counted in `*_cdr3.hist` and written to `*_cdr3.fasta`.                     |
+| `non-unique`           | The cluster has a CDR3; an earlier cluster of the sample has the same one.                                                                      |
+| `cdr3-too-long`        | The CDR3 of the cluster is longer than 50 residues; kept out of the histogram.                                                                  |
+| `no-cdr3`              | No sequence of the cluster has a CDR3; the representative was sent to the model and no CDR3 was called.                                         |
+| `excluded-length`      | No sequence of the cluster has a CDR3; the representative was not sent to the model: shorter than 70 or longer than 150 residues.               |
 | `excluded-nonstandard` | No sequence of the cluster has a CDR3; the representative was not sent to the model: it contains a residue outside the 20 standard amino acids. |
 
 `*_cdr3_summary.tsv` holds one row per sample:
 
-| Column | Description |
-| :--- | :--- |
-| `sample` | Sample identifier. |
-| `input_sequences` | Clusters read from the CD-HIT output (the name is that of the former per-representative summary). |
-| `excluded_length`, `excluded_nonstandard` | Clusters without a CDR3 whose representative was not sent to the model, by reason. |
-| `sent_to_model` | `input_sequences − excluded_length − excluded_nonstandard`. |
-| `with_cdr3`, `no_cdr3` | Clusters with and without a CDR3: `sent_to_model = with_cdr3 + no_cdr3`. |
-| `unique`, `non_unique`, `cdr3_too_long` | Breakdown of `with_cdr3` by status. |
-| `sequences` | Translated sequences of the sample. |
-| `sequences_with_cdr3` | Sequences with a CDR3 of their own. |
-| `sequences_with_cluster_cdr3` | Sequences whose own CDR3 is the CDR3 of their cluster. |
+| Column                                    | Description                                                                                       |
+| :---------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| `sample`                                  | Sample identifier.                                                                                |
+| `input_sequences`                         | Clusters read from the CD-HIT output (the name is that of the former per-representative summary). |
+| `excluded_length`, `excluded_nonstandard` | Clusters without a CDR3 whose representative was not sent to the model, by reason.                |
+| `sent_to_model`                           | `input_sequences − excluded_length − excluded_nonstandard`.                                       |
+| `with_cdr3`, `no_cdr3`                    | Clusters with and without a CDR3: `sent_to_model = with_cdr3 + no_cdr3`.                          |
+| `unique`, `non_unique`, `cdr3_too_long`   | Breakdown of `with_cdr3` by status.                                                               |
+| `sequences`                               | Translated sequences of the sample.                                                               |
+| `sequences_with_cdr3`                     | Sequences with a CDR3 of their own.                                                               |
+| `sequences_with_cluster_cdr3`             | Sequences whose own CDR3 is the CDR3 of their cluster.                                            |
 
 `sequences_with_cluster_cdr3 / sequences_with_cdr3` measures how well the CDR3 of a cluster stands for the CDR3s of its sequences.
 
@@ -147,14 +147,14 @@ In the trees, the 40 CDR3s with most sequences of a family are joined by average
 
 `clustercounts.csv` holds one row per sample:
 
-| Column | Description |
-| :--- | :--- |
-| `Sample` | Sample identifier. |
-| `Clusters` | Number of clusters. |
-| `Clusters_of_5`, `Clusters_of_100`, `Clusters_of_1000` | Number of clusters with at least 5, 100 and 1000 members. |
-| `Total_sequences` | Total number of clustered sequences, `sum(Count)`. This is the denominator of every clonal fraction. |
-| `Top1_count` | Size of the largest cluster. |
-| `Top10_count` | Combined size of the ten largest clusters. |
+| Column                                                 | Description                                                                                          |
+| :----------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| `Sample`                                               | Sample identifier.                                                                                   |
+| `Clusters`                                             | Number of clusters.                                                                                  |
+| `Clusters_of_5`, `Clusters_of_100`, `Clusters_of_1000` | Number of clusters with at least 5, 100 and 1000 members.                                            |
+| `Total_sequences`                                      | Total number of clustered sequences, `sum(Count)`. This is the denominator of every clonal fraction. |
+| `Top1_count`                                           | Size of the largest cluster.                                                                         |
+| `Top10_count`                                          | Combined size of the ten largest clusters.                                                           |
 
 `clusterbig.csv` is the concatenation of the per-sample `*_clusters.summary` files, with a `Sample` column and the three size-class flags used by the report; it therefore carries the `Identity`/`Identity_n` semantics described above.
 
@@ -180,21 +180,21 @@ Every figure of the report is described in the [README](../README.md#what-the-in
 
 The diversity metrics table at the top of section 1 reports, for each sample, the quantities defined below. Metrics that are undefined for a sample are shown as `NA` rather than as a number. Throughout, `S` is the number of clusters of the sample, `c_i` the size of cluster `i`, `N = Σ c_i` the number of clustered sequences and `p_i = c_i / N` the clonal frequency.
 
-| Metric | Definition | Notes |
-| :--- | :--- | :--- |
-| `Clusters` | `S` | Cluster richness. Not comparable between libraries sequenced at different depths. |
-| `Clustered sequences` | `N` | Denominator of every fraction below. |
-| `Clusters_per_1k_seqs` | `1000 · S / N` | Richness normalised by sequencing depth. This is the readout to use when comparing libraries of different size. |
-| `Shannon_abundance` | `H' = −Σ p_i ln p_i` | Shannon index over clone abundances. `NA` when `N = 0`. |
-| `Shannon_norm` | `H' / ln(S)` | Pielou's evenness. `NA` when `S = 1`, where `ln(S) = 0`. |
-| `Clonality` | `1 − Shannon_norm` | `0` when every clone is equally abundant, approaching `1` as the library concentrates into one lineage. `NA` when `Shannon_norm` is. |
-| `Simpson` | `1 − Σ p_i²` | Gini–Simpson index: probability that two sequences drawn at random belong to different clones. |
-| `Gini` | Gini coefficient of `{c_i}` | `0` for equally sized clusters, approaching `1` as the sequences concentrate into one cluster. |
-| `D50` | `min{k : Σ_{i≤k} c_(i) ≥ N/2}` over clusters sorted by decreasing size | Smallest number of clones covering half of the sequences. |
-| `Top1_pct`, `Top10_pct` | `100 · c_(1) / N`, `100 · Σ_{i≤10} c_(i) / N` | Share of the library held by the largest one and ten clones, the standard AIRR clonal-fraction readout. |
-| `Shannon_len` | `−Σ q_l ln q_l` over the CDR3 **length** distribution | Labelled "CDR3 length evenness (H')" in the report. It measures how evenly paratope lengths are spread and is **not** a repertoire diversity index. |
-| `Pct_expanded` | `100 · Clusters_of_5 / S` | Proportion of clusters with at least 5 members. |
-| `Pct_large` | `100 · Clusters_of_1000 / S` | Proportion of clusters with at least 1000 members. |
+| Metric                  | Definition                                                             | Notes                                                                                                                                               |
+| :---------------------- | :--------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Clusters`              | `S`                                                                    | Cluster richness. Not comparable between libraries sequenced at different depths.                                                                   |
+| `Clustered sequences`   | `N`                                                                    | Denominator of every fraction below.                                                                                                                |
+| `Clusters_per_1k_seqs`  | `1000 · S / N`                                                         | Richness normalised by sequencing depth. This is the readout to use when comparing libraries of different size.                                     |
+| `Shannon_abundance`     | `H' = −Σ p_i ln p_i`                                                   | Shannon index over clone abundances. `NA` when `N = 0`.                                                                                             |
+| `Shannon_norm`          | `H' / ln(S)`                                                           | Pielou's evenness. `NA` when `S = 1`, where `ln(S) = 0`.                                                                                            |
+| `Clonality`             | `1 − Shannon_norm`                                                     | `0` when every clone is equally abundant, approaching `1` as the library concentrates into one lineage. `NA` when `Shannon_norm` is.                |
+| `Simpson`               | `1 − Σ p_i²`                                                           | Gini–Simpson index: probability that two sequences drawn at random belong to different clones.                                                      |
+| `Gini`                  | Gini coefficient of `{c_i}`                                            | `0` for equally sized clusters, approaching `1` as the sequences concentrate into one cluster.                                                      |
+| `D50`                   | `min{k : Σ_{i≤k} c_(i) ≥ N/2}` over clusters sorted by decreasing size | Smallest number of clones covering half of the sequences.                                                                                           |
+| `Top1_pct`, `Top10_pct` | `100 · c_(1) / N`, `100 · Σ_{i≤10} c_(i) / N`                          | Share of the library held by the largest one and ten clones, the standard AIRR clonal-fraction readout.                                             |
+| `Shannon_len`           | `−Σ q_l ln q_l` over the CDR3 **length** distribution                  | Labelled "CDR3 length evenness (H')" in the report. It measures how evenly paratope lengths are spread and is **not** a repertoire diversity index. |
+| `Pct_expanded`          | `100 · Clusters_of_5 / S`                                              | Proportion of clusters with at least 5 members.                                                                                                     |
+| `Pct_large`             | `100 · Clusters_of_1000 / S`                                           | Proportion of clusters with at least 1000 members.                                                                                                  |
 
 `cdr3_boundary_qc.tsv` compares the CDR3 called by nanoCDR-X with the IMGT definition of the CDR3 (CDR3-IMGT, Lefranc et al. 2003), with its anchors located by sequence motifs (start after the framework-3 `T..Y.C` anchor, end before the framework-4 `WG.G` anchor, falling back to the C-terminal `TVSS` motif when the conserved tryptophan is substituted). Offsets are in residues, relative to that reference: a positive C-terminal offset means the called CDR3 extends into framework 4. `Compared` counts the sequences for which both anchors could be located and the called CDR3 was found in the sequence; the three `Skipped_*` columns account for the remainder.
 
