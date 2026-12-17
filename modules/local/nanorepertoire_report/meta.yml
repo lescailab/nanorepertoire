@@ -45,6 +45,14 @@ input:
       type: file
       description: Per-sample nanoCDR-X summaries, for the sequence accounting table
       pattern: "*_cdr3_summary.tsv"
+  - cdr3_sequences:
+      type: file
+      description: Per-sample CDR3 of every sequence (bin/cluster_cdr3.py), for the rarefaction
+      pattern: "*_cdr3_sequences.tsv"
+  - cdr3_families:
+      type: file
+      description: Per-sample CDR3 families (bin/cdr3_families.py)
+      pattern: "*_cdr3_families.tsv"
 
 output:
   - report:
@@ -55,6 +63,10 @@ output:
       type: file
       description: Number of sequences of each sample at every step of the pipeline, and of those lost between steps
       pattern: "sequence_accounting.tsv"
+  - rarefaction:
+      type: file
+      description: Rarefaction and extrapolation of each sample on two units, the CDR3 of each sequence and the CD-HIT clusters, with the sample coverage and the distinct units at the depth of the shallowest sample
+      pattern: "cdr3_rarefaction.tsv"
   - versions:
       type: file
       description: File containing software versions

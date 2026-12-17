@@ -30,6 +30,14 @@ nextflow_process {
                     file("$projectDir/tests/data/report/sample01_cdr3_summary.tsv", checkIfExists: true),
                     file("$projectDir/tests/data/report/sample02_cdr3_summary.tsv", checkIfExists: true)
                 ]
+                input[8] = [
+                    file("$projectDir/tests/data/report/sample01_cdr3_sequences.tsv", checkIfExists: true),
+                    file("$projectDir/tests/data/report/sample02_cdr3_sequences.tsv", checkIfExists: true)
+                ]
+                input[9] = [
+                    file("$projectDir/tests/data/report/sample01_cdr3_families.tsv", checkIfExists: true),
+                    file("$projectDir/tests/data/report/sample02_cdr3_families.tsv", checkIfExists: true)
+                ]
                 """
             }
         }
@@ -39,6 +47,7 @@ nextflow_process {
             def qc = path(process.out.boundary_qc[0]).readLines()
             def offsets = path(process.out.boundary_offsets[0]).readLines()
             def accounting = path(process.out.accounting[0]).readLines()
+            def rarefaction = path(process.out.rarefaction[0]).readLines()
 
             assertAll(
                 { assert process.success },
@@ -65,7 +74,8 @@ nextflow_process {
                 { assert report.contains("CDR3 length evenness (H')") },
 
                 // Corrected labels of the summary cards and of the identity panel.
-                { assert report.contains("Representatives with a CDR3") },
+                { assert report.contains("Clusters with a CDR3") },
+                { assert !report.contains("Representatives with a CDR3") },
                 { assert !report.contains("Sequences with a called CDR3") },
                 { assert !report.contains("Novel paratopes detected") },
                 { assert report.contains("Distinct CDR3 sequences") },
@@ -90,10 +100,28 @@ nextflow_process {
                 { assert accounting.contains("sample01\tread_pairs\tRead pairs sequenced\tread pairs\t10000") },
                 { assert accounting.contains("sample01\tmerged\tMerged reads (FLASH)\treads\t6206") },
                 { assert accounting.contains("sample01\ttranslated\tTranslated VHH sequences\tsequences\t4001") },
-                { assert accounting.contains("sample02\tunique\tDistinct CDR3 sequences\trepresentatives\t1316") },
+                { assert accounting.contains("sample02\tunique\tDistinct CDR3 sequences\tclusters\t1316") },
                 // The cluster tables of this test are not those of the two samples, so the
-                // representatives counted by nanoCDR-X do not match the clusters: the report must say so.
+                // clusters counted in the CDR3 summaries do not match those of CD-HIT: the report must say so.
                 { assert report.contains("Counts that do not chain") },
+
+                // Rarefaction on two units, the CDR3 of each sequence and the clusters: one line
+                // per sample and unit, and one chart per unit. sample01: 4001 sequences, 3990 with
+                // a CDR3 (its CDR3 summary), so 11 without.
+                { assert report.contains("Sequencing depth and rarefaction") },
+                { assert report.contains("Plotly.newPlot('fig12'") },
+                { assert report.contains("Plotly.newPlot('fig13'") },
+                { assert rarefaction[0].startsWith("Sample\tUnit\tSequences\tDistinct\t") },
+                { assert rarefaction.size() == 5 },
+                { assert rarefaction[1].startsWith("sample01\tcdr3\t299220\t150\t") },
+                { assert rarefaction[1].endsWith("\t11") },
+                { assert rarefaction[2].startsWith("sample01\tcluster\t") },
+
+                // CDR3 families: one summary row per sample; the share of the sequences with the
+                // CDR3 of their cluster is read from the CDR3 summary (sample01 only: 3415 of 3990).
+                { assert report.contains("CDR3 families") },
+                { assert report.contains("85.6%") },
+                { assert report.contains("AADQTPLRYSYSTRVDAYDY") },
 
                 { assert path(process.out.versions[0]).exists() }
             )

@@ -34,6 +34,16 @@
 
   The pipeline runs CD-HIT 4.8.1 built from the reproducible branch of [lescailab/cdhit](https://github.com/lescailab/cdhit/tree/reproducible) (commit 61418a4), which adds the `-det` option for reproducible multi-threaded clustering.
 
+- [IgBLAST](https://pubmed.ncbi.nlm.nih.gov/23671333/)
+
+  > Ye J, Ma N, Madden TL, Ostell JM. IgBLAST: an immunoglobulin variable domain sequence analysis tool. Nucleic Acids Res. 2013 Jul;41(Web Server issue):W34-40. doi: 10.1093/nar/gkt382. PubMed PMID: 23671333.
+
+  The germline references of the alpaca (`assets/igblast/alpaca`) are the IGHV, IGHD and IGHJ genes of _Vicugna pacos_ from IMGT/GENE-DB (release 202649-1), prepared for IgBLAST by `assets/igblast/build_references.py`.
+
+- [IMGT/GENE-DB](https://pubmed.ncbi.nlm.nih.gov/15608191/)
+
+  > Giudicelli V, Chaume D, Lefranc MP. IMGT/GENE-DB: a comprehensive database for human and mouse immunoglobulin and T cell receptor genes. Nucleic Acids Res. 2005 Jan 1;33(Database issue):D256-61. doi: 10.1093/nar/gki010. PubMed PMID: 15608191.
+
 - [seqtk](https://github.com/lh3/seqtk)
 
   > Li H. seqtk: Toolkit for processing sequences in FASTA/Q formats. GitHub. https://github.com/lh3/seqtk.

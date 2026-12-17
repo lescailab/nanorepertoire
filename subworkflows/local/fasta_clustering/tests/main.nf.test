@@ -10,8 +10,10 @@ nextflow_workflow {
     tag "subworkflows/fasta_clustering"
     tag "cdhit"
     tag "readcdhit"
-    tag "getcdr4"
-    tag "mafft"
+    tag "distinct_sequences"
+    tag "nanocdrx"
+    tag "cluster_cdr3"
+    tag "cdr3_families"
 
 
     test("clustering-reading-cdr3") {
@@ -20,10 +22,10 @@ nextflow_workflow {
             workflow {
                 """
                 // input_ch
-                input[0] = [
+                input[0] = Channel.of([
                     [id:'test', immunisation:'test_imm', boost:'test_boost'],
                     file("https://raw.githubusercontent.com/lescailab/testdata/master/nanobodies/test01_aa.fasta", checkIfExists: true)
-                ]
+                ])
                 """
             }
         }

@@ -5,16 +5,21 @@ The counts come from files the pipeline already writes:
 
 * ``<sample>.cutadapt.log``: read pairs given to and written by Cutadapt;
 * ``<sample>_AA_translated.fasta.log``: reads merged by FLASH (the reads the
-  translation step receives), translated VHH, rescued reads and the reason of
-  every failure;
+  translation step receives), translated VHH and the reason of every failure,
+  written by ``bin/igblast_translate.py`` (translation with IgBLAST, the
+  default) or by ``bin/translate.py`` (``--translation nanotranslate``), with
+  the reads rescued by its tolerant anchors;
 * the cluster sizes of ``clusterbig.csv``: sequences in clusters and number of
-  clusters, i.e. of cluster representatives;
-* ``<sample>_cdr3_summary.tsv``: representatives excluded before nanoCDR-X, sent
-  to it, with and without a CDR3, and with a distinct CDR3.
+  clusters;
+* ``<sample>_cdr3_summary.tsv`` (``bin/cluster_cdr3.py``): the clusters by the
+  outcome of the CDR3 annotation of their sequences, with and without a CDR3, and
+  with a distinct CDR3.
 
 Every step is followed by the losses that separate it from the next one, so
 that each row of the table can be checked against its neighbours. A count that
-cannot be read is ``None`` (``NA`` in the outputs), never 0.
+cannot be read is ``None`` (``NA`` in the outputs), never 0. The rows that only
+one of the two translations writes are left out of the outputs when no sample
+has them.
 """
 
 import csv
@@ -24,12 +29,17 @@ import re
 CUTADAPT_SUFFIX = ".cutadapt.log"
 TRANSLATION_SUFFIX = "_AA_translated.fasta.log"
 
-# Label prefixes of the translation log (bin/translate.py): each label line is
-# followed by a line holding the count.
+# Label prefixes of the translation log (bin/igblast_translate.py and
+# bin/translate.py): each label line is followed by a line holding the count.
 TRANSLATION_LABELS = [
     ("Completed reading reads", "merged"),
     ("Of which passing", "translated"),
     ("of which rescued", "rescued"),
+    ("of which cut after the first framework 4", "fr4_cut"),
+    ("failed because IgBLAST found no V gene", "no_v_gene"),
+    ("failed because IgBLAST found no J gene", "no_j_gene"),
+    ("failed because the V and J genes are not in the same frame", "vj_frameshift"),
+    ("failed because IgBLAST did not call the rearrangement productive", "not_productive"),
     ("failed because missing start", "no_motif"),
     ("failed because not in frame", "out_of_frame"),
     ("failed because there is a stop codon", "stop_codon"),
@@ -38,8 +48,8 @@ TRANSLATION_LABELS = [
     ("failed because the translation is longer than", "too_long"),
     ("failed because the translation runs on after", "fr4_tail"),
 ]
-TRANSLATION_FAILURES = ["no_motif", "out_of_frame", "stop_codon", "undetermined", "too_short", "too_long",
-                        "fr4_tail"]
+TRANSLATION_FAILURES = ["no_v_gene", "no_j_gene", "vj_frameshift", "no_motif", "out_of_frame", "stop_codon",
+                        "not_productive", "undetermined", "too_short", "too_long", "fr4_tail"]
 
 # key, description, unit, kind ("step", "loss" or "note")
 ROWS = [
@@ -48,27 +58,35 @@ ROWS = [
     ("read_pairs_trimmed", "Read pairs after Cutadapt", "read pairs", "step"),
     ("not_merged", "not merged by FLASH", "read pairs", "loss"),
     ("merged", "Merged reads (FLASH)", "reads", "step"),
+    ("no_v_gene", "no V gene found by IgBLAST", "reads", "loss"),
+    ("no_j_gene", "no J gene found by IgBLAST", "reads", "loss"),
+    ("vj_frameshift", "V and J genes not in the same frame (frameshift)", "reads", "loss"),
     ("no_motif", "no VHH start or end motif", "reads", "loss"),
     ("out_of_frame", "VHH region not a multiple of three nucleotides", "reads", "loss"),
     ("stop_codon", "stop codon in the VHH region", "reads", "loss"),
+    ("not_productive", "not productive for IgBLAST, for another reason", "reads", "loss"),
     ("undetermined", "undetermined residue (X) in the translation", "reads", "loss"),
     ("too_short", "translation shorter than 70 residues, not a complete VHH", "reads", "loss"),
     ("too_long", "translation longer than 150 residues", "reads", "loss"),
     ("fr4_tail", "translation running on after framework 4", "reads", "loss"),
     ("translated", "Translated VHH sequences", "sequences", "step"),
     ("rescued", "of which rescued with tolerant anchors", "sequences", "note"),
+    ("fr4_cut", "of which cut after the first framework 4", "sequences", "note"),
     ("not_clustered", "translated but missing from the clusters", "sequences", "loss"),
     ("clustered", "Sequences in clusters (CD-HIT)", "sequences", "step"),
-    ("clusters", "Clusters, one representative each (CD-HIT)", "representatives", "step"),
-    ("excluded_length", "outside the 70-150 residues accepted by nanoCDR-X", "representatives", "loss"),
-    ("excluded_nonstandard", "non-standard residue, not accepted by nanoCDR-X", "representatives", "loss"),
-    ("sent_to_model", "Representatives annotated by nanoCDR-X", "representatives", "step"),
-    ("no_cdr3", "no CDR3 called", "representatives", "loss"),
-    ("with_cdr3", "Representatives with a CDR3", "representatives", "step"),
-    ("non_unique", "same CDR3 as another representative of the sample", "representatives", "loss"),
-    ("cdr3_too_long", "CDR3 longer than 50 residues", "representatives", "loss"),
-    ("unique", "Distinct CDR3 sequences", "representatives", "step"),
+    ("clusters", "Clusters (CD-HIT)", "clusters", "step"),
+    ("excluded_length", "every sequence outside the 70-150 residues accepted by nanoCDR-X", "clusters", "loss"),
+    ("excluded_nonstandard", "every sequence with a residue not accepted by nanoCDR-X", "clusters", "loss"),
+    ("sent_to_model", "Clusters annotated by nanoCDR-X", "clusters", "step"),
+    ("no_cdr3", "no CDR3 called on any sequence", "clusters", "loss"),
+    ("with_cdr3", "Clusters with a CDR3 (that of their most abundant sequence)", "clusters", "step"),
+    ("non_unique", "same CDR3 as another cluster of the sample", "clusters", "loss"),
+    ("cdr3_too_long", "CDR3 longer than 50 residues", "clusters", "loss"),
+    ("unique", "Distinct CDR3 sequences", "clusters", "step"),
 ]
+# Rows written by only one of the two translations: bin/igblast_translate.py, bin/translate.py.
+TRANSLATION_ONLY_ROWS = {"no_v_gene", "no_j_gene", "vj_frameshift", "not_productive", "fr4_cut",
+                         "no_motif", "out_of_frame", "rescued"}
 # First row of each block: percentages of the steps are relative to it.
 BLOCK_START = {"read_pairs": "read_pairs", "clusters": "clusters"}
 
@@ -134,7 +152,7 @@ def account(cutadapt=None, translation=None, cluster_sizes=None, cdr3=None):
 
     counts["read_pairs"] = cutadapt.get("read_pairs")
     counts["read_pairs_trimmed"] = cutadapt.get("read_pairs_trimmed")
-    for key in ["merged", "translated", "rescued"] + TRANSLATION_FAILURES:
+    for key in ["merged", "translated", "rescued", "fr4_cut"] + TRANSLATION_FAILURES:
         counts[key] = translation.get(key)
     if sizes is not None:
         counts["clustered"] = sum(sizes)
@@ -161,8 +179,8 @@ def account(cutadapt=None, translation=None, cluster_sizes=None, cdr3=None):
     if cdr3:
         if counts["clusters"] is not None and cdr3.get("input_sequences") != counts["clusters"]:
             warnings.append(
-                f"nanoCDR-X received {cdr3.get('input_sequences'):,} representatives, "
-                f"but CD-HIT produced {counts['clusters']:,} clusters")
+                f"the CDR3 summary counts {cdr3.get('input_sequences'):,} clusters, "
+                f"but CD-HIT produced {counts['clusters']:,}")
         checks = [
             ("input_sequences", ["excluded_length", "excluded_nonstandard", "sent_to_model"]),
             ("sent_to_model", ["no_cdr3", "with_cdr3"]),
@@ -173,6 +191,12 @@ def account(cutadapt=None, translation=None, cluster_sizes=None, cdr3=None):
                 warnings.append(f"the CDR3 summary does not add up: {total} is not "
                                 f"the sum of {', '.join(parts)}")
     return counts, warnings
+
+
+def shown_rows(table):
+    """ROWS without the rows of the other translation, i.e. those missing from every sample."""
+    return [row for row in ROWS
+            if row[0] not in TRANSLATION_ONLY_ROWS or any(c.get(row[0]) is not None for c in table.values())]
 
 
 def percentage(counts, key):
@@ -196,6 +220,6 @@ def write_tsv(table, path):
         writer.writerow(["Sample", "Step", "Description", "Unit", "Count"])
         for sample in sorted(table):
             counts = table[sample]
-            for key, description, unit, _ in ROWS:
+            for key, description, unit, _ in shown_rows(table):
                 value = counts.get(key)
                 writer.writerow([sample, key, description, unit, "NA" if value is None else value])

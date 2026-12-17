@@ -29,6 +29,13 @@ runs:
       with:
         python-version: "3.14"
 
+    # Same reason as in .github/actions/get-shards: nf-test 0.9.x cannot read the class files of the Java
+    # the runners ship by default ("Unsupported class file major version 69").
+    - name: Install Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: "temurin"
+        java-version: "17"
     - name: Install nf-test
       uses: nf-core/setup-nf-test@v1
       with:

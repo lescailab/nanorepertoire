@@ -10,5 +10,8 @@ testing/
 testing*
 *.pyc
 bin/
+# BLAST databases and IMGT reference files of the IgBLAST germline references: data, not code. The .njs files
+# look like JSON but hold the metadata makeblastdb writes, which prettier cannot parse.
+assets/igblast/
 .nf-test/
 ro-crate-metadata.json

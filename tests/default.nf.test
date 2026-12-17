@@ -14,14 +14,72 @@ nextflow_pipeline {
 
         then {
             // stable_name: All files + folders in ${params.outdir}/ with a stable name
-            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            // The static plots MultiQC exports (pdf, png, svg) are left out of the list of names because MultiQC
+            // writes them only when its environment can: with the conda profile the three folders stay empty,
+            // while the containers hold the twelve plots each. The folders themselves are still listed.
+            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}', 'multiqc/multiqc_plots/*/*'])
             // stable_path: All files in ${params.outdir}/ with stable content
             def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            // pipeline versions.yml file for multiqc from which the Nextflow version is removed because we test
+            // pipelines on multiple Nextflow versions. The version of an interpreter is replaced by a fixed word
+            // because it depends on the profile and not on the pipeline: the containers ship Python 3.9.1 and
+            // 3.14.4 and Quarto 1.4.550, the conda environments the versions their recipes solve to. Which tools a
+            // module runs is still checked here, and their versions by the module's own test.
+            def versions = removeNextflowVersion("$outputDir/pipeline_info/nf_core_nanorepertoire_software_mqc_versions.yml")
+            versions.each { process, tools ->
+                ['python', 'quarto'].each { tool ->
+                    if (tools instanceof Map && tools.containsKey(tool)) {
+                        tools[tool] = 'profile-dependent'
+                    }
+                }
+            }
             assertAll(
                 { assert workflow.success},
                 { assert snapshot(
-                    // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
-                    removeNextflowVersion("$outputDir/pipeline_info/nf_core_nanorepertoire_software_mqc_versions.yml"),
+                    versions,
+                    // All stable path name, with a relative path
+                    stable_name,
+                    // All files with stable contents
+                    stable_path
+                ).match() }
+            )
+        }
+    }
+
+    test("-profile test --translation nanotranslate") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+                translation = "nanotranslate"
+            }
+        }
+
+        then {
+            // stable_name: All files + folders in ${params.outdir}/ with a stable name
+            // The static plots MultiQC exports (pdf, png, svg) are left out of the list of names because MultiQC
+            // writes them only when its environment can: with the conda profile the three folders stay empty,
+            // while the containers hold the twelve plots each. The folders themselves are still listed.
+            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}', 'multiqc/multiqc_plots/*/*'])
+            // stable_path: All files in ${params.outdir}/ with stable content
+            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            // pipeline versions.yml file for multiqc from which the Nextflow version is removed because we test
+            // pipelines on multiple Nextflow versions. The version of an interpreter is replaced by a fixed word
+            // because it depends on the profile and not on the pipeline: the containers ship Python 3.9.1 and
+            // 3.14.4 and Quarto 1.4.550, the conda environments the versions their recipes solve to. Which tools a
+            // module runs is still checked here, and their versions by the module's own test.
+            def versions = removeNextflowVersion("$outputDir/pipeline_info/nf_core_nanorepertoire_software_mqc_versions.yml")
+            versions.each { process, tools ->
+                ['python', 'quarto'].each { tool ->
+                    if (tools instanceof Map && tools.containsKey(tool)) {
+                        tools[tool] = 'profile-dependent'
+                    }
+                }
+            }
+            assertAll(
+                { assert workflow.success},
+                { assert snapshot(
+                    versions,
                     // All stable path name, with a relative path
                     stable_name,
                     // All files with stable contents

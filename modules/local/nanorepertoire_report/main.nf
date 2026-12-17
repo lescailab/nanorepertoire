@@ -15,12 +15,15 @@ process NANOREPERTOIRE_REPORT {
     path cutadapt_logs
     path translation_logs
     path cdr3_summaries
+    path cdr3_sequences
+    path cdr3_families
 
     output:
     path "*.html", emit: report
     path "cdr3_boundary_qc.tsv", emit: boundary_qc
     path "cdr3_boundary_offsets.tsv", emit: boundary_offsets
     path "sequence_accounting.tsv", emit: accounting
+    path "cdr3_rarefaction.tsv", emit: rarefaction
     path "versions.yml", emit: versions
 
     when:
@@ -39,6 +42,10 @@ process NANOREPERTOIRE_REPORT {
         --cutadapt-logs ${cutadapt_logs} \\
         --translation-logs ${translation_logs} \\
         --cdr3-summaries ${cdr3_summaries} \\
+        --cdr3-sequences ${cdr3_sequences} \\
+        --cdr3-families ${cdr3_families} \\
+        --family-identity ${params.cdr3_family_identity} \\
+        --family-min-length ${params.cdr3_family_min_length} \\
         --identity-threshold ${params.cdhit_identity * 100} \\
         --word-size ${params.cdhit_word_size} \\
         --output ${prefix}.html \\

@@ -20,6 +20,13 @@ outputs:
 runs:
   using: "composite"
   steps:
+    # nf-test 0.9.x cannot read the class files of the Java the runners ship by default
+    # ("Unsupported class file major version 69"), so the Java it runs on is set here.
+    - name: Install Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: "temurin"
+        java-version: "17"
     - name: Install nf-test
       uses: nf-core/setup-nf-test@v1
       with:

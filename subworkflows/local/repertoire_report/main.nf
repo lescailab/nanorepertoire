@@ -16,6 +16,8 @@ workflow REPERTOIRE_REPORT {
     cutadapt_logs       // channel: [ path(<sample>.cutadapt.log) ]
     translation_logs    // channel: [ path(<sample>_AA_translated.fasta.log) ]
     cdr3_summaries      // channel: [ path(<sample>_cdr3_summary.tsv) ]
+    cdr3_sequences      // channel: [ path(<sample>_cdr3_sequences.tsv) ]
+    cdr3_families       // channel: [ path(<sample>_cdr3_families.tsv) ]
 
     main:
 
@@ -39,12 +41,15 @@ workflow REPERTOIRE_REPORT {
         AGGREGATE_STATS.out.fastaseq,
         cutadapt_logs,
         translation_logs,
-        cdr3_summaries
+        cdr3_summaries,
+        cdr3_sequences,
+        cdr3_families
     )
     ch_versions = ch_versions.mix(NANOREPERTOIRE_REPORT.out.versions)
 
     emit:
     report     = NANOREPERTOIRE_REPORT.out.report      // path: *.html
     accounting = NANOREPERTOIRE_REPORT.out.accounting  // path: sequence_accounting.tsv
+    rarefaction = NANOREPERTOIRE_REPORT.out.rarefaction // path: cdr3_rarefaction.tsv
     versions   = ch_versions                         // channel: [ versions.yml ]
 }

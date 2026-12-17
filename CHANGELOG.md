@@ -3,6 +3,23 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 3.0.0 - 2026-12-10 Dromedary
+
+### `Added`
+
+- Added a "Sequencing depth and rarefaction" section to the interactive report, and `report/cdr3_rarefaction.tsv`: for each sample and for two units, the CDR3 of each sequence and the CD-HIT clusters, the exact rarefaction curve, its extrapolation to twice the sequenced depth, the sample coverage and the distinct units at the depth of the shallowest sample, computed by `bin/rarefaction.py` from `nanocdrx/*_cdr3_sequences.tsv` and the cluster sizes.
+
+- Added the translation of the reads with IgBLAST 1.22.0 (`IGBLASTN`, `IGBLAST_TRANSLATE`, `bin/igblast_translate.py`), now the default (`--translation igblast`). Each read is aligned to the IMGT germline genes of the alpaca (`assets/igblast/alpaca`, built from IMGT/GENE-DB release 202649-1 by `assets/igblast/build_references.py`; `--igblast_references`), in chunks of `--igblast_chunk_size` reads; the VHH is the translation of the productive V(D)J alignment, cut at the first framework 4 and filtered as the in-house translation filters its own. The CDR3 is still annotated by nanoCDR-X. The in-house translation remains available with `--translation nanotranslate`. The sequence accounting table counts the reads lost because IgBLAST found no V or J gene, V and J out of frame, or another non-productive call.
+
+- Added the CDR3 families (`CDR3_FAMILIES`, `bin/cdr3_families.py`): the CDR3s of the sequences of each sample are grouped into families of CDR3s of the same length with at least `--cdr3_family_identity` (0.8) identical positions, linked by single linkage; CDR3s shorter than `--cdr3_family_min_length` (8) are linked only to identical ones. Outputs in `cdr3_families/` (families, members, trees of the three largest families) and a "CDR3 families" section in the interactive report.
+
+### `Changed`
+
+- nanoCDR-X now annotates every distinct translated sequence (`DISTINCT_SEQUENCES`, in chunks of `--nanocdrx_chunk_size` sequences), not only the cluster representatives, and each cluster is reported with its most abundant sequence and the CDR3 of that sequence (`CLUSTER_CDR3`, `bin/cluster_cdr3.py`) instead of the representative chosen by CD-HIT, the longest sequence of the cluster. `nanocdrx/*_cdr3.tsv` gains the columns `cdr3_sequences`, `cluster_sequences`, `cluster_cdr3s`, `sequence_count` and `sequence_rule`, the CDR3 summary counts the sequences with a CDR3 and those with the CDR3 of their cluster, and `nanocdrx/*_cdr3_sequences.tsv` counts the sequences of every CDR3.
+- The methods summary of the interactive report describes the translation actually used (IgBLAST or the in-house script).
+
+- FLASH now runs with `-M 180` (maximum expected overlap 180 bp instead of the default 65 bp), so that 2×300 read pairs over a VHH amplicon, which overlap by more than 65 bp, are merged.
+
 ## 2.0.0 - 2026-10-27
 
 Second major release focused on repertoire analysis robustness, reporting refactor, ARM64 and container compatibility, and sustainability reporting.
@@ -30,6 +47,9 @@ Second major release focused on repertoire analysis robustness, reporting refact
 
 ### `Fixed`
 
+- Fixed the Quarto report (`AGGREGATE_STATS`) stopping on samples whose names are digits only, for example `101` and `102`: the `ID` column of the sample metadata was read as a number while the `Sample` column, read from the file names, is text, and the two could not be joined. `ID` is now read as text, which also keeps leading zeros (`007`), and the module test renders the report with numeric sample names.
+- Fixed the full-pipeline test failing with the conda profile, which the CI runs on the pull requests towards `master`, for three reasons that had nothing to do with the pipeline's own output. The snapshot held the version of the interpreters, which depends on the profile (the containers ship Python 3.9.1 and 3.14.4 and Quarto 1.4.550, the conda environments solve to Python 3.9.23, 3.11.18 and 3.12.16): these versions are now replaced by a fixed word before the comparison, and each module's own test still checks the version of its tools. The snapshot also held the names of the static plots MultiQC exports, which MultiQC writes only when its environment can: the three folders are still listed, their files are not. Last, the snapshot still recorded the pipeline as `v1.0.0`, from before the version was set to 3.0.0.
+- Fixed the Quarto report (`AGGREGATE_STATS`) failing with the conda profile while compiling the theme of the report (`color.red() is no longer supported`): the environment did not pin `dart-sass`, and the version conda installs (2.1.0) has removed the colour functions the theme of Quarto 1.8.27 uses. `dart-sass` is pinned to 1.99.0, the last version before that change.
 - Fixed `NANOTRANSLATE` writing translations with a tail after framework 4: when the `TVSS` 7 residues after `WG.G` differed by one residue (for example `WGQGTQVTVAS`), the translation ran on to the next exact `TVSS` of the read. Because CD-HIT makes the longest sequence of a cluster its representative, these few translations became the representatives of large clusters, and nanoCDR-X read on them a CDR3 running into framework 4 or none at all (in the llama `after` sample, 55 such translations were the representatives of the clusters holding 69.9% of the sequences). The VHH now ends at its first framework 4 (`[WR]G.GTQV`, `WGQ.TQV`, or at most two residues away from `WGQGTQV`) when it is followed by a `TVSS` with at most one substitution; translations longer than 150 residues (two VHH joined, also the nanoCDR-X limit) and translations running on for more than two residues after a complete framework 4 are discarded and counted in the translation log. On the llama `before` sample, the sequences whose cluster representative gets a CDR3 that runs into framework 4 or is shorter than three residues fall from 24.5% to 0.59%.
 - Fixed `NANOCDRX` silently discarding whole 500-sequence batches: a single sequence longer than 150 residues, the input length of the nanoCDR-X model, made `predict_cdrs` fail on its batch, and the failure was ignored. The length filter is now 70-150 residues, and a failing or incomplete `predict_cdrs` run stops the step with an error.
 - Fixed CDR3s longer than 50 residues being labelled `non-unique`.

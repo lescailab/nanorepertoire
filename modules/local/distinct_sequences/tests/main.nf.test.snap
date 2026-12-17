@@ -1,0 +1,35 @@
+{
+    "distinct_sequences-test": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test1"
+                        },
+                        "test1_distinct.fasta:md5,6f77b56fd5e09f0809b6df4269b3dae7"
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,5e5d3430a57cbdc7edf6f2f313576c1b"
+                ],
+                "fasta": [
+                    [
+                        {
+                            "id": "test1"
+                        },
+                        "test1_distinct.fasta:md5,6f77b56fd5e09f0809b6df4269b3dae7"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,5e5d3430a57cbdc7edf6f2f313576c1b"
+                ]
+            }
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.04.8"
+        },
+        "timestamp": "2026-12-10T11:03:36.343169463"
+    }
+}

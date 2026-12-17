@@ -1,0 +1,53 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "cdr3_families"
+description: Groups the CDR3s of a sample into families of CDR3s of the same length and similar sequence, and draws the largest as trees (bin/cdr3_families.py)
+keywords:
+  - nanobodies
+  - cdr3
+  - repertoire
+tools:
+  - "python":
+      description: "Python 3 standard library."
+      homepage: "https://www.python.org/"
+      documentation: "https://docs.python.org/3/"
+      licence: ["PSF-2.0"]
+
+input:
+  - meta:
+      type: map
+      description: |
+        Groovy Map containing sample information
+        e.g. `[ id:'sample1' ]`
+  - cdr3_sequences:
+      type: file
+      description: CDR3 of every sequence of the sample (CLUSTER_CDR3)
+      pattern: "*_cdr3_sequences.tsv"
+
+output:
+  - meta:
+      type: map
+      description: |
+        Groovy Map containing sample information
+        e.g. `[ id:'sample1' ]`
+  - families:
+      type: file
+      description: One row per family
+      pattern: "*_cdr3_families.tsv"
+  - members:
+      type: file
+      description: One row per CDR3, with its family
+      pattern: "*_cdr3_family_members.tsv"
+  - trees:
+      type: file
+      description: Average-linkage trees of the largest families
+      pattern: "*.svg"
+  - versions:
+      type: file
+      description: File containing software versions
+      pattern: "versions.yml"
+
+authors:
+  - "@davidebag"
+maintainers:
+  - "@davidebag"

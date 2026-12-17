@@ -26,6 +26,7 @@ params:
   cdhitWordSize: null
   loopFile: null
   calcTree: null
+  translation: null
 ---
 
 
@@ -68,7 +69,10 @@ opts_chunk$set(
 clusterfiles <- unlist(strsplit(params$clusterList, ","))
 histofiles <- unlist(strsplit(params$histoList, ","))
 tablefiles <- unlist(strsplit(params$tableList, ","))
-sampleMetaData <- read_tsv(params$sampleData)
+# The ID column holds the sample names, which are character strings even when they look like
+# numbers: read it as character, so that samples named 101 or 007 keep their name and still
+# join the Sample column, which is read from the file names.
+sampleMetaData <- read_tsv(params$sampleData, col_types = cols(ID = col_character(), .default = col_guess()))
 sizeThreshold <- unlist(params$sizeThreshold)
 loopFile <- unlist(params$loopFile)
 dotree <- ifelse(unlist(params$calcTree) == "true", TRUE, FALSE)
@@ -164,7 +168,7 @@ kable(clustercounts) %>%
 
 ## CDR3 analysis
 
-The CDR3 of each cluster representative is annotated with nanoCDR-X (Bagordo et al. 2026). The reference definition is CDR3-IMGT, positions 105–117 of the IMGT unique numbering, between the conserved cysteine 104 and tryptophan 118, both excluded (Lefranc et al. 2003); the agreement of the nanoCDR-X calls with it is reported in the CDR3 annotation QC of the interactive report. We also compute the length distribution of these CDR3 sequences.
+Every distinct translated sequence is annotated with nanoCDR-X (Bagordo et al. 2026), and each cluster is reported with its most abundant sequence and the CDR3 of that sequence. The reference definition is CDR3-IMGT, positions 105–117 of the IMGT unique numbering, between the conserved cysteine 104 and tryptophan 118, both excluded (Lefranc et al. 2003); the agreement of the nanoCDR-X calls with it is reported in the CDR3 annotation QC of the interactive report. We also compute the length distribution of these CDR3 sequences.
 
 ```{r }
 #| label: cdrhistogram
@@ -207,7 +211,7 @@ ggplot(data = cdrhists) +
 
 ## Evolution of CDR3
 
-Every cluster is joined to the CDR3 of its representative and to the metadata of its sample (individual, immunisation, boost), and the result is written to `cdr3_boost_overview_table.tsv`. When the pipeline is run with `--calculate_tree`, the CDR3s of the clusters with more than `cluster_size_threshold` members are aligned with ClustalOmega for each individual, and a neighbour-joining tree is drawn below.
+Every cluster is joined to its CDR3 and to the metadata of its sample (individual, immunisation, boost), and the result is written to `cdr3_boost_overview_table.tsv`. When the pipeline is run with `--calculate_tree`, the CDR3s of the clusters with more than `cluster_size_threshold` members are aligned with ClustalOmega for each individual, and a neighbour-joining tree is drawn below.
 
 ```{r }
 #| label: fastaRep
@@ -371,11 +375,19 @@ The overall approach is inspired by the work *Large diversity of Functional Nano
 
 ## Merging forward and reverse reads
 
-Forward and reverse reads are merged with FLASH (Magoč and Salzberg 2011) with its default settings (minimum overlap 10 bp, maximum expected overlap 65 bp, maximum mismatch density 0.25) and one thread (`-t 1`), so that the merged reads are written in the order of the input reads and the clusters are the same in every run. More information about the software is available at their [website](https://ccb.jhu.edu/software/FLASH/)
+Forward and reverse reads are merged with FLASH (Magoč and Salzberg 2011) with a maximum expected overlap of 180 bp (`-M 180`, suited to 2×300 reads over a VHH amplicon) and otherwise its default settings (minimum overlap 10 bp, maximum mismatch density 0.25) and one thread (`-t 1`), so that the merged reads are written in the order of the input reads and the clusters are the same in every run. More information about the software is available at their [website](https://ccb.jhu.edu/software/FLASH/)
 
 ## Translating cDNA to protein sequence
 
-The VHH region of each merged read is translated with an in-house Python script based on Biopython. The region starts at the first DNA encoding of one of the start motifs *MAQ*, *QVQ*, *EVQ*, *VQL* or *LQL*, and ends with the motif *TVSS*: the first *TVSS* in frame that starts 7 residues after the tryptophan of the framework-4 motif *WG.G*, its position in the IMGT germline, or the first *TVSS* of the read when none is in that position; when the first framework 4 of the read (*[WR]G.GTQV* or *WGQ.TQV*, or a heptapeptide at most two residues away from *WGQGTQV*) is followed 7 residues after its first residue by a tetrapeptide at most one residue away from *TVSS*, the region ends there. When the start or the end motif is missing on the forward strand, the reverse complement is searched. Reads in which no exact motif is found on either strand are searched again in the six reading frames with anchors that tolerate one amino-acid substitution, confirmed by residues conserved in the IMGT germline of the alpaca (the framework-1 cysteine, the second cysteine and the *WG.G* motif). A region that is not a multiple of three nucleotides, or whose translation contains a stop codon or an undetermined residue (X) or is shorter than 70 residues, is discarded: a complete VHH is longer than 100 residues, and shorter translations are primer dimers or fragments of the VHH. Translations longer than 150 residues (two VHH joined), and translations that run on for more than two residues after a complete framework 4, are discarded too. The translation log counts the reads in each of these cases, and the sequence accounting table of the interactive report shows them for every sample.
+```{r}
+#| label: translation-method
+# The text depends on the translation of the run (parameter translation)
+if (identical(params$translation, "nanotranslate")) {
+  cat("The VHH region of each merged read is translated with an in-house Python script based on Biopython. The region starts at the first DNA encoding of one of the start motifs *MAQ*, *QVQ*, *EVQ*, *VQL* or *LQL*, and ends with the motif *TVSS*: the first *TVSS* in frame that starts 7 residues after the tryptophan of the framework-4 motif *WG.G*, its position in the IMGT germline, or the first *TVSS* of the read when none is in that position; when the first framework 4 of the read (*[WR]G.GTQV* or *WGQ.TQV*, or a heptapeptide at most two residues away from *WGQGTQV*) is followed 7 residues after its first residue by a tetrapeptide at most one residue away from *TVSS*, the region ends there. When the start or the end motif is missing on the forward strand, the reverse complement is searched. Reads in which no exact motif is found on either strand are searched again in the six reading frames with anchors that tolerate one amino-acid substitution, confirmed by residues conserved in the IMGT germline of the alpaca (the framework-1 cysteine, the second cysteine and the *WG.G* motif). A region that is not a multiple of three nucleotides, or whose translation contains a stop codon or an undetermined residue (X) or is shorter than 70 residues, is discarded: a complete VHH is longer than 100 residues, and shorter translations are primer dimers or fragments of the VHH. Translations longer than 150 residues (two VHH joined), and translations that run on for more than two residues after a complete framework 4, are discarded too. The translation log counts the reads in each of these cases, and the sequence accounting table of the interactive report shows them for every sample.")
+} else {
+  cat("The VHH region of each merged read is translated with IgBLAST 1.22.0 (Ye et al. 2013), which aligns the read, on either strand, to the IMGT germline genes of the alpaca (*Vicugna pacos* IGHV, IGHD and IGHJ from IMGT/GENE-DB, release 202649-1). A read is kept when IgBLAST calls the rearrangement productive: a V and a J gene are found, in the same reading frame, with no stop codon. Its protein sequence is the translation of the aligned region (`sequence_alignment_aa` of the AIRR table) without the gap characters of the alignment. When the first framework 4 of this translation (*[WR]G.GTQV* or *WGQ.TQV*, or a heptapeptide at most two residues away from *WGQGTQV*) is followed 7 residues after its first residue by a tetrapeptide at most one residue away from *TVSS*, the sequence ends there, as in the in-house translation (parameter `translation`, value `nanotranslate`). Translations that contain an undetermined residue (X), are shorter than 70 or longer than 150 residues, or run on for more than two residues after a complete framework 4 are discarded, as in the in-house translation. The germline genes are used only to find and translate the VHH region: the CDR3 is annotated by nanoCDR-X, without germline references. The translation log counts the reads in each of these cases, and the sequence accounting table of the interactive report shows them for every sample.")
+}
+```
 
 ## Clustering the aminoacid sequences
 
@@ -383,4 +395,4 @@ Clustering of the translated sequences is performed using the software CD-HIT (L
 
 ## Extracting the CDR3 sequences
 
-The CDR3 is annotated on the cluster representatives with nanoCDR-X (Bagordo et al. 2026), a deep-learning model for nanobody CDR annotation. The reference definition of the CDR3 is CDR3-IMGT (Lefranc et al. 2003): the residues between the second conserved cysteine (IMGT position 104) and the J-region tryptophan (IMGT position 118), both excluded, which is also the `cdr3` field of the AIRR Community standard (Vander Heiden et al. 2018). The interactive report compares every nanoCDR-X call with this definition, locating the two anchors with sequence motifs.
+The CDR3 is annotated with nanoCDR-X (Bagordo et al. 2026), a deep-learning model for nanobody CDR annotation, on every distinct translated sequence, so that each sequence has its own CDR3. Each cluster is reported with its most abundant sequence, the amino-acid sequence found most often among its members, and with the CDR3 of that sequence; on a tie, the sequence of the cluster representative if it is among the tied ones, otherwise the one that comes first in the CD-HIT cluster; when the most abundant sequence has no CDR3, the most abundant sequence with one. The CDR3s of the sequences are also grouped into families: two CDR3s of the same length are linked when at least 80% of their positions are identical (parameter `cdr3_family_identity`), and a family is a connected group of linked CDR3s (single linkage); CDR3s shorter than 8 residues (parameter `cdr3_family_min_length`) are linked only to identical CDR3s. The reference definition of the CDR3 is CDR3-IMGT (Lefranc et al. 2003): the residues between the second conserved cysteine (IMGT position 104) and the J-region tryptophan (IMGT position 118), both excluded, which is also the `cdr3` field of the AIRR Community standard (Vander Heiden et al. 2018). The interactive report compares every nanoCDR-X call with this definition, locating the two anchors with sequence motifs.

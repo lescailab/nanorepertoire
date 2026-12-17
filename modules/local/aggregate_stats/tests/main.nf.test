@@ -60,4 +60,49 @@ nextflow_process {
             )
         }
     }
+
+    // Samples can be named with digits only (101, 102). The sample names reach the report twice: in the ID column
+    // of sampledata.tsv, written here, and in the Sample column, which the report reads from the file names. If
+    // the ID column is read as a number the two columns no longer join and the report stops, so this test renders
+    // the report with numeric sample names.
+    test("numeric sample names") {
+
+        when {
+            process {
+                """
+                // input_ch
+                input[0] = [
+                    file("$projectDir/assets/analysis_report.qmd")
+                ]
+                input[1] = [
+                    file("$projectDir/assets/loop_tree.qmd")
+                ]
+                input[2] = [
+                    file('https://raw.githubusercontent.com/DavideBag/testdata/dev/nanobodies/report/test_clusters.summary', checkIfExists: true)
+                ]
+                input[3] = [
+                    file('https://raw.githubusercontent.com/DavideBag/testdata/dev/nanobodies/report/test_cdr3.hist', checkIfExists: true)
+                ]
+                input[4] = [
+                    file('https://raw.githubusercontent.com/DavideBag/testdata/dev/nanobodies/report/test_cdr3.tsv', checkIfExists: true)
+                ]
+                input[5] = [
+                    [id: '101', individualID: '102', immunisation: 'imm1', boost: 'boost1']
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert path(process.out.clustercounts[0]).exists() },
+                { assert path(process.out.clusterbig[0]).exists() },
+                { assert path(process.out.sampledata[0]).readLines() == [
+                    "ID\tindividual\timmunisation\tboost",
+                    "101\t102\timm1\tboost1"
+                ] }
+            )
+        }
+    }
 }

@@ -1,0 +1,47 @@
+nextflow_process {
+    name "Test Process IGBLAST_TRANSLATE"
+    script "../main.nf"
+    process "IGBLAST_TRANSLATE"
+    config "./nextflow.config"
+    tag "modules"
+    tag "igblast_translate"
+
+    setup {
+        run("IGBLASTN") {
+            script "../../igblastn/main.nf"
+            process {
+                """
+                input[0] = [
+                    [ id:'test1', single_end:true, chunk:'00001' ], // meta map
+                    file("https://github.com/lescailab/testdata/raw/master/nanobodies/test01_flash_merged.fastq.gz", checkIfExists: true)
+                ]
+                input[1] = file("${projectDir}/assets/igblast/alpaca", checkIfExists: true)
+                """
+            }
+        }
+    }
+
+    test("igblast_translate-test") {
+
+        when {
+            process {
+                """
+                input[0] = IGBLASTN.out.airr.map { meta, airr -> [
+                    [ id:meta.id, single_end:meta.single_end ],
+                    file("https://github.com/lescailab/testdata/raw/master/nanobodies/test01_flash_merged.fastq.gz", checkIfExists: true),
+                    [ airr ]
+                ] }
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+
+    }
+
+}

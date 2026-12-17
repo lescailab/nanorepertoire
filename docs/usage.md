@@ -116,6 +116,21 @@ To further assist in reproducibility, you can use share and reuse [parameter fil
 > [!TIP]
 > If you wish to share such profile (such as upload as supplementary material for academic publications), make sure to NOT include cluster specific paths to files, nor institutional specific profiles.
 
+## Translation of the reads
+
+The merged reads are translated into VHH protein sequences in one of two ways, chosen with `--translation`:
+
+- `igblast` (default): [IgBLAST](https://www.ncbi.nlm.nih.gov/igblast/) aligns each read to the IGHV, IGHD and IGHJ genes of the alpaca (_Vicugna pacos_) from IMGT, and the VHH is the translation of the aligned V(D)J region of the reads that IgBLAST calls productive. The reads of each sample are annotated in chunks of `--igblast_chunk_size` reads (default 50,000), one task per chunk. The references are in `assets/igblast/alpaca`; another folder with the same structure can be given with `--igblast_references`.
+- `nanotranslate`: the in-house script `bin/translate.py` finds the VHH with sequence motifs (start `MAQ`, `QVQ`, `EVQ`, `VQL` or `LQL`, end `TVSS`) and uses no germline reference.
+
+In both cases the translations are filtered in the same way (70 to 150 residues, no undetermined residue, no tail after framework 4), and the CDR3 is annotated by nanoCDR-X without germline references.
+
+## CDR3 of the clusters and CDR3 families
+
+nanoCDR-X annotates every distinct translated sequence, in chunks of `--nanocdrx_chunk_size` sequences (default 100,000), one task per chunk, so that each sequence has its own CDR3. Each CD-HIT cluster is reported with its most abundant sequence and the CDR3 of that sequence, instead of the representative chosen by CD-HIT (the longest sequence of the cluster).
+
+The CDR3s of the sequences are also grouped into families: two CDR3s of the same length are linked when at least `--cdr3_family_identity` of their positions are identical (default 0.8), and a family is a connected group of linked CDR3s. CDR3s shorter than `--cdr3_family_min_length` residues (default 8) are linked only to identical CDR3s.
+
 ## Core Nextflow arguments
 
 > [!NOTE]

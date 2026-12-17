@@ -44,16 +44,11 @@ output:
   - log:
       type: file
       description: log of the run
-
-authors:
-  - "@davidebag"
-  - "@lescai"
-maintainers:
-  - "@davidebag"
-  - "@lescai"
       pattern: "*.{log,txt}"
 
 authors:
-  - "@DavideBag"
+  - "@davidebag"
+  - "@lescai"
 maintainers:
-  - "@DavideBag"
+  - "@davidebag"
+  - "@lescai"
