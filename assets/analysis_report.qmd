@@ -69,7 +69,10 @@ opts_chunk$set(
 clusterfiles <- unlist(strsplit(params$clusterList, ","))
 histofiles <- unlist(strsplit(params$histoList, ","))
 tablefiles <- unlist(strsplit(params$tableList, ","))
-sampleMetaData <- read_tsv(params$sampleData)
+# The ID column holds the sample names, which are character strings even when they look like
+# numbers: read it as character, so that samples named 101 or 007 keep their name and still
+# join the Sample column, which is read from the file names.
+sampleMetaData <- read_tsv(params$sampleData, col_types = cols(ID = col_character(), .default = col_guess()))
 sizeThreshold <- unlist(params$sizeThreshold)
 loopFile <- unlist(params$loopFile)
 dotree <- ifelse(unlist(params$calcTree) == "true", TRUE, FALSE)
